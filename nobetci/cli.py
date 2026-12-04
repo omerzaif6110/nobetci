@@ -6,6 +6,7 @@ Akış: scan -> verify -> rules -> harden -> retest -> evidence -> report
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Annotated, Optional
 
@@ -13,6 +14,8 @@ import typer
 
 from nobetci import __version__
 from nobetci.config import Config, ConfigError, ScopeError, load_config
+from nobetci.models import SEVERITY_LABELS, TYPE_LABELS, Finding, save_findings
+from nobetci.scanner.normalize import normalize_alerts
 
 app = typer.Typer(
     help="nobetci: web uygulaması bulgularını tara, doğrula, kapat ve adli kanıt olarak belgele.",
@@ -72,10 +75,37 @@ def check(config: ConfigOption = DEFAULT_CONFIG) -> None:
 
 
 @app.command()
-def scan(config: ConfigOption = DEFAULT_CONFIG) -> None:
+def scan(
+    config: ConfigOption = DEFAULT_CONFIG,
+    zap_json: Annotated[
+        Optional[Path],
+        typer.Option("--zap-json", help="Canlı tarama yerine ZAP'ten dışa aktarılmış uyarı JSON'unu içe aktar."),
+    ] = None,
+) -> None:
     """ZAP ile hedefi tarar ve bulguları kaydeder."""
-    _load(config)
-    _not_ready("scan")
+    cfg = _load(config)
+    if zap_json is None:
+        _not_ready("scan (canlı ZAP taraması)")
+
+    try:
+        alerts = json.loads(zap_json.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        typer.secho(f"HATA: ZAP JSON dosyası okunamadı: {exc}", fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=2)
+
+    findings = normalize_alerts(alerts)
+    out_path = save_findings(findings, cfg.output_dir / "findings.json")
+    _print_findings(findings)
+    typer.secho(f"{len(findings)} bulgu kaydedildi: {out_path}", fg=typer.colors.GREEN)
+
+
+def _print_findings(findings: list[Finding]) -> None:
+    typer.echo(f"{'KİMLİK':<14} {'ŞİDDET':<7} {'TÜR':<27} {'YÖNTEM':<6} URL")
+    for f in findings:
+        url = f.url if len(f.url) <= 60 else f.url[:57] + "..."
+        typer.echo(
+            f"{f.id:<14} {SEVERITY_LABELS[f.severity]:<7} {TYPE_LABELS[f.type]:<27} {f.method:<6} {url}"
+        )
 
 
 @app.command()

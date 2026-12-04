@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 from typer.testing import CliRunner
@@ -42,6 +43,30 @@ def test_missing_config_gives_clear_error(tmp_path):
     result = runner.invoke(app, ["scan", "--config", str(tmp_path / "yok.yaml")])
     assert result.exit_code == 2
     assert "bulunamadı" in result.output
+
+
+def test_scan_imports_zap_json(tmp_path):
+    config = tmp_path / "config.yaml"
+    config.write_text(
+        'operator: "x"\ntarget: "http://127.0.0.1:8080"\n'
+        f'output_dir: "{tmp_path / "out"}"\n'
+        "scope:\n  allowed_hosts: [127.0.0.1]\n",
+        encoding="utf-8",
+    )
+    fixture = Path(__file__).parent / "fixtures" / "zap_alerts.json"
+    result = runner.invoke(app, ["scan", "-c", str(config), "--zap-json", str(fixture)])
+    assert result.exit_code == 0, result.output
+    assert "7 bulgu kaydedildi" in result.output
+    assert "SQL enjeksiyonu" in result.output
+    assert json.loads((tmp_path / "out" / "findings.json").read_text(encoding="utf-8"))
+
+
+def test_scan_bad_zap_json(tmp_path):
+    bad = tmp_path / "bad.json"
+    bad.write_text("{bozuk", encoding="utf-8")
+    result = runner.invoke(app, ["scan", "-c", EXAMPLE_CONFIG, "--zap-json", str(bad)])
+    assert result.exit_code == 2
+    assert "okunamadı" in result.output
 
 
 def test_unimplemented_command_exits_nonzero():
