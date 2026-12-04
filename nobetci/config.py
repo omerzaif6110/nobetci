@@ -142,6 +142,8 @@ class Config:
     wazuh_enabled: bool
     nginx_access_log: Path | None
     capture_interface: str
+    unauth_api_paths: list[str] = field(default_factory=list)
+    sensitive_paths: list[str] = field(default_factory=list)
 
     def check_url(self, url: str) -> None:
         check_url(url, self.allowed_hosts)
@@ -183,10 +185,15 @@ def _read_api_key(zap: dict) -> str:
     return str(zap.get("api_key") or "")
 
 
+def _path_list(section: dict, section_name: str, key: str) -> list[str]:
+    value = section.get(key) or []
+    if not isinstance(value, list) or not all(isinstance(p, str) and p.startswith("/") for p in value):
+        raise ConfigError(f"'{section_name}.{key}' '/' ile başlayan yollardan oluşan bir liste olmalı.")
+    return value
+
+
 def _load_zap(zap: dict) -> ZapSettings:
-    seed_paths = zap.get("seed_paths") or []
-    if not isinstance(seed_paths, list) or not all(isinstance(p, str) and p.startswith("/") for p in seed_paths):
-        raise ConfigError("'zap.seed_paths' '/' ile başlayan yollardan oluşan bir liste olmalı.")
+    seed_paths = _path_list(zap, "zap", "seed_paths")
     scanners = zap.get("active_scanners", DEFAULT_ACTIVE_SCANNERS)
     if not isinstance(scanners, list):
         raise ConfigError("'zap.active_scanners' bir liste olmalı.")
@@ -242,6 +249,8 @@ def load_config(path: str | Path) -> Config:
         wazuh_enabled=bool(_section(data, "wazuh").get("enabled", False)),
         nginx_access_log=Path(access_log) if access_log else None,
         capture_interface=str(_section(data, "capture").get("interface") or "lo"),
+        unauth_api_paths=_path_list(_section(data, "verify"), "verify", "unauth_api_paths"),
+        sensitive_paths=_path_list(_section(data, "verify"), "verify", "sensitive_paths"),
     )
 
     # Hedef, ZAP API adresi ve başlangıç adresleri de kapsam içinde olmalı.

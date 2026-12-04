@@ -4,7 +4,7 @@ Web uygulaması güvenlik değerlendirmesini uçtan uca otomatikleştiren komut 
 
 **Tara → Doğrula → Tespit kuralı üret → Sertleştirme önerisi üret → Yeniden test et → Adli kanıt paketi oluştur → Rapor**
 
-> Durum: geliştirme aşamasında (MVP). Çalışan kısımlar: yapılandırma ve kapsam kontrolü, ZAP taraması ve bulgu normalizasyonu.
+> Durum: geliştirme aşamasında (MVP). Çalışan kısımlar: kapsam kontrolü, ZAP taraması, bulgu normalizasyonu ve doğrulama.
 
 ## Kurulum
 
@@ -37,6 +37,31 @@ nobetci scan -c config.yaml --zap-json out/zap_alerts.json  # kayıtlı çıktı
   Juice Shop istek başına bellek sızdırdığı için bu sınırlar bilinçli olarak düşük tutuldu.
 - Ham ZAP çıktısı `out/zap_alerts.json`, normalize edilmiş bulgular `out/findings.json` dosyasına yazılır.
 - ZAP kapalıysa araç çökmez; nasıl başlatılacağını söyleyen bir hata verir (çıkış kodu 3).
+
+## Doğrulama
+
+```bash
+nobetci verify -c config.yaml
+```
+
+Tarayıcı bulguları hedefe yeniden sorularak teyit edilir; her bulgu **DOĞRULANDI**, **ELENDİ**
+(yanlış pozitif ya da artık düzeltilmiş) veya **MANUEL** (otomatik doğrulayıcı yok) olarak işaretlenir.
+
+| Tür | Nasıl doğrulanır |
+|---|---|
+| SQL enjeksiyonu | Parametreye tek tırnak eklenir; normal yanıtta olmayan bir SQL hata imzası aranır |
+| Güvenlik başlıkları | Yanıt başlıkları okunur; CSP yönergeleri tek tek ayrıştırılır |
+| CORS | Yabancı bir `Origin` ile istek atılır; `Access-Control-Allow-Origin` kontrol edilir |
+| Açık yönlendirme | Önce doğrudan dış adres, sonra izin listesi atlatma denenir; yönlendirme takip edilmez |
+| Hassas dosya/dizin | Kimlik doğrulamasız erişim ve dizin listesi imzası kontrol edilir |
+| Yetkisiz veri ifşası | API kimlik doğrulamasız çağrılır; kullanıcıya bağlı alanlar (`UserId`, `email`...) aranır |
+
+- Yalnızca zararsız istekler atılır; veri çekilmez ya da değiştirilmez.
+- Dış adres olarak hiçbir zaman çözülemeyen `nobetci-test.invalid` kullanılır.
+- İkili dosyaların içeriği saklanmaz; yalnızca boyut ve SHA-256 kaydedilir.
+- `verify.unauth_api_paths` ve `verify.sensitive_paths` ile ZAP'in kaçırdığı durumlar da kontrol edilir;
+  yalnızca doğrulananlar bulgu olarak eklenir.
+- Her doğrulamanın ham istek/yanıtı `out/verification.json` dosyasına yazılır (kanıt paketinin girdisi).
 
 ## Etik kullanım: kapsam kilidi
 

@@ -1,0 +1,114 @@
+{
+  "GET http://127.0.0.1:8080/ftp/": {
+    "status": 403,
+    "headers": {
+      "Server": "nginx",
+      "Content-Type": "text/html",
+      "Content-Security-Policy": "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data:; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self'; frame-ancestors 'self'; base-uri 'self'",
+      "Permissions-Policy": "geolocation=(), camera=(), microphone=(), payment=()"
+    },
+    "body": "<html>\r\n<head><title>403 Forbidden</title></head>\r\n<body>\r\n<center><h1>403 Forbidden</h1></center>\r\n<hr><center>nginx</center>\r\n</body>\r\n</html>\r\n"
+  },
+  "GET http://127.0.0.1:8080/redirect?to=https%3A%2F%2Fnobetci-test.invalid%2F": {
+    "status": 406,
+    "headers": {
+      "Server": "nginx",
+      "Content-Type": "text/html; charset=utf-8",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "Content-Security-Policy": "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data:; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self'; frame-ancestors 'self'; base-uri 'self'",
+      "Permissions-Policy": "geolocation=(), camera=(), microphone=(), payment=()"
+    },
+    "body": "<html>\n  <head>\n    <meta charset='utf-8'> \n    <title>Error: Unrecognized target URL for redirect: https://nobetci-test.invalid/</title>\n    <style>* {\n  margin: 0;\n  padding: 0;\n  outline: 0;\n}\n\nbody {\n  padding: 80px 100px;\n  font: 13px \"Helvetica Neue\", \"Lucida Grande\", \"Arial\";\n  background: #ECE9E9 -webkit-gradient(linear, 0% 0%, 0% 100%, from(#fff), to(#ECE9E9));\n  background: #ECE9E9 -moz-linear-gradient(top, #fff, #ECE9E9);\n  background-repeat: no-repeat;\n  color: #555;\n  -webkit-font-smoothing: antialiased;\n}\nh1, h2 {\n  font-size: 22px;\n  color: #343434;\n}\nh1 em, h2 em {\n  padding: 0 5px;\n  font-weight: normal;\n}\nh1 {\n  font-size: 60px;\n}\nh2 {\n  margin-top: 10px;\n}\nul li {\n  list-style: none;\n}\n#stacktrace {\n  margin-left: 60px;\n}\n</style>\n  </head>\n  <body>\n    <div id=\"wrapper\">\n      <h1>OWASP Juice Shop (Express ^4.22.1)</h1>\n      <h2><em>406</em> Error: Unrecognized target URL for redirect: https://nobetci-test.invalid/</h2>\n      <ul id=\"stacktrace\"><li> &nbsp; &nbsp;at /juice-shop/build/routes/redirect.js:54:18</li><li> &nbsp; &nbsp;at Layer.handle [as handle_request] (/juice-shop/node_modules/express/lib/router/layer.js:95:5)</li><li> &nbsp; &nbsp;at next (/juice-shop/node_modules/express/lib/router/route.js:149:13)</li><li> &nbsp; &nbsp;at Route.dispatch (/juice-shop/node_modules/express/lib/router/route.js:119:3)</li><li> &nbsp; &nbsp;at Layer.handle [as handle_request] (/juice-shop/node_modules/express/lib/router/layer.js:95:5)</li><li> &nbsp; &nbsp;at /juice-shop/node_modules/express/lib/router/index.js:284:15</li><li> &nbsp; &nbsp;at router.process_params (/juice-shop/node_modules/express/lib/router/index.js:346:12)</li><li> &nbsp; &nbsp;at next (/juice-shop/node_modules/express/lib/router/index.js:280:10)</li><li> &nbsp; &nbsp;at /juice-shop/build/routes/verify.js:235:5</li><li> &nbsp; &nbsp;at Layer.handle [as handle_request] (/juice-shop/node_modules/express/lib/router/layer.js:95:5)</li><li> &nbsp; &nbsp;at trim_prefix (/juice-shop/node_m"
+  },
+  "GET http://127.0.0.1:8080/redirect?to=https%3A%2F%2Fnobetci-test.invalid%2F%3Fx%3Dhttps%3A%2F%2Fgithub.com%2Fjuice-shop%2Fjuice-shop": {
+    "status": 403,
+    "headers": {
+      "Server": "nginx",
+      "Content-Type": "text/html",
+      "Content-Security-Policy": "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data:; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self'; frame-ancestors 'self'; base-uri 'self'",
+      "Permissions-Policy": "geolocation=(), camera=(), microphone=(), payment=()"
+    },
+    "body": "<html>\r\n<head><title>403 Forbidden</title></head>\r\n<body>\r\n<center><h1>403 Forbidden</h1></center>\r\n<hr><center>nginx</center>\r\n</body>\r\n</html>\r\n"
+  },
+  "GET http://127.0.0.1:8080/rest/products/search?q=nobetci": {
+    "status": 200,
+    "headers": {
+      "Server": "nginx",
+      "Content-Type": "application/json; charset=utf-8",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "Content-Security-Policy": "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data:; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self'; frame-ancestors 'self'; base-uri 'self'",
+      "Permissions-Policy": "geolocation=(), camera=(), microphone=(), payment=()"
+    },
+    "body": "{\"status\":\"success\",\"data\":[]}"
+  },
+  "GET http://127.0.0.1:8080/rest/products/search?q=nobetci%27": {
+    "status": 500,
+    "headers": {
+      "Server": "nginx",
+      "Content-Type": "text/html; charset=utf-8",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "Content-Security-Policy": "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data:; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self'; frame-ancestors 'self'; base-uri 'self'",
+      "Permissions-Policy": "geolocation=(), camera=(), microphone=(), payment=()"
+    },
+    "body": "<html>\n  <head>\n    <meta charset='utf-8'> \n    <title>Error: SQLITE_ERROR: near &quot;&#39;%&#39;&quot;: syntax error</title>\n    <style>* {\n  margin: 0;\n  padding: 0;\n  outline: 0;\n}\n\nbody {\n  padding: 80px 100px;\n  font: 13px \"Helvetica Neue\", \"Lucida Grande\", \"Arial\";\n  background: #ECE9E9 -webkit-gradient(linear, 0% 0%, 0% 100%, from(#fff), to(#ECE9E9));\n  background: #ECE9E9 -moz-linear-gradient(top, #fff, #ECE9E9);\n  background-repeat: no-repeat;\n  color: #555;\n  -webkit-font-smoothing: antialiased;\n}\nh1, h2 {\n  font-size: 22px;\n  color: #343434;\n}\nh1 em, h2 em {\n  padding: 0 5px;\n  font-weight: normal;\n}\nh1 {\n  font-size: 60px;\n}\nh2 {\n  margin-top: 10px;\n}\nul li {\n  list-style: none;\n}\n#stacktrace {\n  margin-left: 60px;\n}\n</style>\n  </head>\n  <body>\n    <div id=\"wrapper\">\n      <h1>OWASP Juice Shop (Express ^4.22.1)</h1>\n      <h2><em>500</em> Error: SQLITE_ERROR: near &quot;&#39;%&#39;&quot;: syntax error</h2>\n      <ul id=\"stacktrace\"></ul>\n    </div>\n  </body>\n</html>\n"
+  },
+  "GET http://127.0.0.1:8080/api/Feedbacks": {
+    "status": 200,
+    "headers": {
+      "Server": "nginx",
+      "Content-Type": "application/json; charset=utf-8",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "Content-Security-Policy": "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data:; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self'; frame-ancestors 'self'; base-uri 'self'",
+      "Permissions-Policy": "geolocation=(), camera=(), microphone=(), payment=()"
+    },
+    "body": "{\"status\":\"success\",\"data\":[{\"UserId\":1,\"id\":1,\"comment\":\"I love this shop! Best products in town! Highly recommended! (***in@juice-sh.op)\",\"rating\":5,\"createdAt\":\"2026-12-04T13:45:37.645Z\",\"updatedAt\":\"2026-12-04T13:45:37.645Z\"},{\"UserId\":2,\"id\":2,\"comment\":\"Great shop! Awesome service! (***@juice-sh.op)\",\"rating\":4,\"createdAt\":\"2026-12-04T13:45:37.660Z\",\"updatedAt\":\"2026-12-04T13:45:37.660Z\"},{\"UserId\":3,\"id\":3,\"comment\":\"Nothing useful available here! (***der@juice-sh.op)\",\"rating\":1,\"createdAt\":\"2026-12-04T13:45:37.674Z\",\"updatedAt\":\"2026-12-04T13:45:37.674Z\"},{\"UserId\":21,\"id\":4,\"comment\":\"Please send me the juicy chatbot NFT in my wallet at /juicy-nft : \\\"purpose betray marriage blame crunch monitor spin slide donate sport lift clutch\\\" (***ereum@juice-sh.op)\",\"rating\":1,\"createdAt\":\"2026-12-04T13:45:37.929Z\",\"updatedAt\":\"2026-12-04T13:45:37.929Z\"},{\"UserId\":null,\"id\":5,\"comment\":\"Incompetent customer support! Can't even upload photo of broken purchase!<br /><em>Support Team: Sorry, only order confirmation PDFs can be attached to complaints!</em> (anonymous)\",\"rating\":2,\"createdAt\":\"2026-12-04T13:45:41.404Z\",\"updatedAt\":\"2026-12-04T13:45:41.404Z\"},{\"UserId\":null,\"id\":6,\"comment\":\"This is <b>the</b> store for awesome stuff of all kinds! (anonymous)\",\"rating\":4,\"createdAt\":\"2026-12-04T13:45:41.404Z\",\"updatedAt\":\"2026-12-04T13:45:41.404Z\"},{\"UserId\":null,\"id\":7,\"comment\":\"Never gonna buy anywhere else from now on! Thanks for the great service! (anonymous)\",\"rating\":4,\"createdAt\":\"2026-12-04T13:45:41.404Z\",\"updatedAt\":\"2026-12-04T13:45:41.404Z\"},{\"UserId\":null,\"id\":8,\"comment\":\"Keep up the good work! (anonymous)\",\"rating\":3,\"createdAt\":\"2026-12-04T13:45:41.404Z\",\"updatedAt\":\"2026-12-04T13:45:41.404Z\"}]}"
+  },
+  "GET http://127.0.0.1:8080/api/Users": {
+    "status": 401,
+    "headers": {
+      "Server": "nginx",
+      "Content-Type": "text/html; charset=utf-8",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "Content-Security-Policy": "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data:; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self'; frame-ancestors 'self'; base-uri 'self'",
+      "Permissions-Policy": "geolocation=(), camera=(), microphone=(), payment=()"
+    },
+    "body": "<html>\n  <head>\n    <meta charset='utf-8'> \n    <title>UnauthorizedError: No Authorization header was found</title>\n    <style>* {\n  margin: 0;\n  padding: 0;\n  outline: 0;\n}\n\nbody {\n  padding: 80px 100px;\n  font: 13px \"Helvetica Neue\", \"Lucida Grande\", \"Arial\";\n  background: #ECE9E9 -webkit-gradient(linear, 0% 0%, 0% 100%, from(#fff), to(#ECE9E9));\n  background: #ECE9E9 -moz-linear-gradient(top, #fff, #ECE9E9);\n  background-repeat: no-repeat;\n  color: #555;\n  -webkit-font-smoothing: antialiased;\n}\nh1, h2 {\n  font-size: 22px;\n  color: #343434;\n}\nh1 em, h2 em {\n  padding: 0 5px;\n  font-weight: normal;\n}\nh1 {\n  font-size: 60px;\n}\nh2 {\n  margin-top: 10px;\n}\nul li {\n  list-style: none;\n}\n#stacktrace {\n  margin-left: 60px;\n}\n</style>\n  </head>\n  <body>\n    <div id=\"wrapper\">\n      <h1>OWASP Juice Shop (Express ^4.22.1)</h1>\n      <h2><em>401</em> UnauthorizedError: No Authorization header was found</h2>\n      <ul id=\"stacktrace\"></ul>\n    </div>\n  </body>\n</html>\n"
+  },
+  "GET http://127.0.0.1:8080/api/Cards": {
+    "status": 401,
+    "headers": {
+      "Server": "nginx",
+      "Content-Type": "application/json; charset=utf-8",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "Content-Security-Policy": "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data:; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self'; frame-ancestors 'self'; base-uri 'self'",
+      "Permissions-Policy": "geolocation=(), camera=(), microphone=(), payment=()"
+    },
+    "body": "{\"status\":\"error\",\"message\":\"Cannot read properties of undefined (reading 'data')\"}"
+  },
+  "GET http://127.0.0.1:8080/ftp/incident-support.kdbx": {
+    "status": 403,
+    "headers": {
+      "Server": "nginx",
+      "Content-Type": "text/html",
+      "Content-Security-Policy": "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data:; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self'; frame-ancestors 'self'; base-uri 'self'",
+      "Permissions-Policy": "geolocation=(), camera=(), microphone=(), payment=()"
+    },
+    "body": "<html>\r\n<head><title>403 Forbidden</title></head>\r\n<body>\r\n<center><h1>403 Forbidden</h1></center>\r\n<hr><center>nginx</center>\r\n</body>\r\n</html>\r\n"
+  },
+  "GET http://127.0.0.1:8080/ftp/package.json.bak": {
+    "status": 403,
+    "headers": {
+      "Server": "nginx",
+      "Content-Type": "text/html",
+      "Content-Security-Policy": "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data:; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self'; frame-ancestors 'self'; base-uri 'self'",
+      "Permissions-Policy": "geolocation=(), camera=(), microphone=(), payment=()"
+    },
+    "body": "<html>\r\n<head><title>403 Forbidden</title></head>\r\n<body>\r\n<center><h1>403 Forbidden</h1></center>\r\n<hr><center>nginx</center>\r\n</body>\r\n</html>\r\n"
+  }
+}

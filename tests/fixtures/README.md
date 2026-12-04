@@ -14,3 +14,10 @@ Testlerin kapsadığı özel durumlar:
 - `cweid: "-1"` ve bilinmeyen kural (10109) → `unknown` (manuel inceleme); iki sayfada görülse de tek bulgu.
 - CSP zayıflığı (10055) canlı lab taramasında görüldü (nginx'e CSP eklendikten sonra);
   aynı kuralın farklı alt türleri (`alertRef` 10055-5, 10055-10) ayrı bulgu kalmalı.
+
+## http_lab.json
+
+`nobetci verify` canlı lab'a karşı çalıştırılırken kaydedilen **gerçek** HTTP yanıtlarıdır
+(2026-12-04, lab sertleştirilmiş hâlde: CSP var, `/ftp` ve yönlendirme atlatması nginx'te 403).
+Yalnızca testlerin ihtiyaç duyduğu başlıklar tutuldu. Sertleştirme öncesi (Faz 3) davranışlar
+`tests/test_verify.py` içinde `FAZ3` sözlüğünde ayrıca tanımlıdır.

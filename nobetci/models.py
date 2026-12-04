@@ -63,6 +63,7 @@ class Finding:
     title: str = ""       # tarayıcının verdiği başlık (ör. ZAP uyarı adı)
     plugin_id: str = ""   # ZAP kural numarası
     attack: str = ""      # tarayıcının kullandığı yük (doğrulamada tekrar kullanılır)
+    verify_note: str = "" # doğrulamanın kısa sonucu (neden doğrulandı / elendi)
 
     def __post_init__(self):
         if self.type not in FINDING_TYPES:

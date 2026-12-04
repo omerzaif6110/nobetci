@@ -70,7 +70,7 @@ def test_scan_bad_zap_json(tmp_path):
 
 
 def test_unimplemented_command_exits_nonzero():
-    result = runner.invoke(app, ["verify", "--config", EXAMPLE_CONFIG])
+    result = runner.invoke(app, ["rules", "--config", EXAMPLE_CONFIG])
     assert result.exit_code == 1
     assert "henüz hazır değil" in result.output
 
@@ -88,3 +88,15 @@ def test_scan_when_zap_is_down(tmp_path):
     assert result.exit_code == 3
     assert "ZAP API'ye bağlanılamadı" in result.output
     assert "start-zap.sh" in result.output
+
+
+def test_verify_without_findings_file(tmp_path):
+    config = tmp_path / "config.yaml"
+    config.write_text(
+        f'operator: "x"\ntarget: "http://127.0.0.1:8080"\noutput_dir: "{tmp_path / "out"}"\n'
+        "scope:\n  allowed_hosts: [127.0.0.1]\n",
+        encoding="utf-8",
+    )
+    result = runner.invoke(app, ["verify", "-c", str(config)])
+    assert result.exit_code == 2
+    assert "Önce 'nobetci scan'" in result.output

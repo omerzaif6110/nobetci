@@ -14,9 +14,10 @@ import typer
 
 from nobetci import __version__
 from nobetci.config import Config, ConfigError, ScopeError, load_config
-from nobetci.models import SEVERITY_LABELS, TYPE_LABELS, Finding, save_findings
+from nobetci.models import SEVERITY_LABELS, TYPE_LABELS, Finding, load_findings, save_findings
 from nobetci.scanner.normalize import normalize_alerts
 from nobetci.scanner.zap import ZapClient, ZapError, run_scan
+from nobetci.verify import save_results, status_of, verify_all
 
 app = typer.Typer(
     help="nobetci: web uygulaması bulgularını tara, doğrula, kapat ve adli kanıt olarak belgele.",
@@ -128,8 +129,33 @@ def _print_findings(findings: list[Finding]) -> None:
 @app.command()
 def verify(config: ConfigOption = DEFAULT_CONFIG) -> None:
     """Bulguları tür bazlı doğrular (yanlış pozitifleri eler)."""
-    _load(config)
-    _not_ready("verify")
+    cfg = _load(config)
+    findings_path = cfg.output_dir / "findings.json"
+    if not findings_path.is_file():
+        typer.secho(f"HATA: {findings_path} bulunamadı. Önce 'nobetci scan' çalıştırın.",
+                    fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=2)
+
+    try:
+        findings, results = verify_all(cfg, load_findings(findings_path))
+    except ScopeError as exc:
+        typer.secho(f"HATA: {exc}", fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=2)
+
+    save_findings(findings, findings_path)
+    save_results(results, cfg.output_dir / "verification.json")
+
+    typer.echo(f"{'KİMLİK':<14} {'DURUM':<11} {'TÜR':<29} AÇIKLAMA")
+    counts = {"DOĞRULANDI": 0, "ELENDİ": 0, "MANUEL": 0}
+    for f in findings:
+        status = status_of(f)
+        counts[status] += 1
+        color = {"DOĞRULANDI": typer.colors.RED, "ELENDİ": typer.colors.GREEN}.get(status)
+        note = f.verify_note if len(f.verify_note) <= 80 else f.verify_note[:77] + "..."
+        typer.secho(f"{f.id:<14} {status:<11} {TYPE_LABELS[f.type]:<29} {note}", fg=color)
+    typer.echo(f"Doğrulanan: {counts['DOĞRULANDI']}  Elenen: {counts['ELENDİ']}  "
+               f"Manuel inceleme: {counts['MANUEL']}")
+    typer.echo(f"Ham istek/yanıtlar: {cfg.output_dir / 'verification.json'}")
 
 
 @app.command()

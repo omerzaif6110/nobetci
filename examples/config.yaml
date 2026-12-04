@@ -48,6 +48,20 @@ zap:
   # 40018 SQLi. CORS pasif taramada yakalanır. Kurulumda olmayan kural atlanır.
   active_scanners: ["0", "20019", "40018"]
 
+# Doğrulama adımında ZAP'in kaçırdığı durumlar için ek kontroller.
+# Yalnızca DOĞRULANAN yollar bulgu olarak eklenir. İkili dosyaların içeriği saklanmaz.
+verify:
+  # Kimlik doğrulaması olmadan kullanıcıya bağlı veri döndürmemesi gereken API uçları
+  unauth_api_paths:
+    - "/api/Feedbacks"
+    - "/api/Users"
+    - "/api/Cards"
+  # Herkese açık olmaması gereken dizin ve dosyalar
+  sensitive_paths:
+    - "/ftp/"
+    - "/ftp/incident-support.kdbx"
+    - "/ftp/package.json.bak"
+
 wazuh:
   # Kapalıysa kural testi (wazuh-logtest) adımı atlanır; araç çalışmaya devam eder.
   enabled: false
