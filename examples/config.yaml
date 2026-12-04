@@ -1,0 +1,39 @@
+# nobetci örnek yapılandırması
+# Kullanım: cp examples/config.yaml config.yaml  (kök dizindeki config.yaml git'e girmez)
+
+# Kanıt paketindeki manifest.json'a ve gözetim zincirine yazılır.
+operator: "Ad Soyad"
+
+# Taranacak uygulama (lab: nginx reverse proxy -> Juice Shop)
+target: "http://127.0.0.1:8080"
+
+# Araç YALNIZCA bu hostlara istek atar. Listede olmayan bir hedef açık bir
+# hatayla durdurulur. Yalnızca loopback/özel IP-CIDR, localhost, Docker
+# servis adları ve .localhost/.test/.local adları kabul edilir.
+scope:
+  allowed_hosts:
+    - localhost
+    - 127.0.0.1
+    - 172.30.10.0/24   # wsa-lab-internal
+    - 172.30.20.0/24   # wsa-lab-edge
+    - juice-shop
+    - nginx-proxy
+
+# Çıktı klasörü: bulgular, kurallar, öneriler, kanıt paketleri, rapor
+output_dir: "out"
+
+zap:
+  api_url: "http://127.0.0.1:8090"
+  # Anahtarı buraya yazmak yerine NOBETCI_ZAP_API_KEY ortam değişkeni önerilir.
+  api_key: ""
+
+wazuh:
+  # Kapalıysa kural testi (wazuh-logtest) adımı atlanır; araç çalışmaya devam eder.
+  enabled: false
+
+nginx:
+  access_log: "../Web-Security-Assessment/lab/logs/nginx/access.log"
+
+capture:
+  # Kali -> 127.0.0.1:8080 trafiği loopback üzerinden geçer.
+  interface: "lo"

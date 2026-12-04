@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+
+# Sanal ortam
+.venv/
+venv/
+
+# Çalışma çıktıları (tarama sonuçları, kanıt paketleri, raporlar)
+out/
+
+# Yerel yapılandırma (API anahtarı içerebilir); örnek dosya examples/ altında
+/config.yaml
+
+# Editör ve yerel araç dosyaları
+.vscode/
+.idea/
+.claude/
+CLAUDE.md
+CLAUDE.local.md
+.mcp.json
