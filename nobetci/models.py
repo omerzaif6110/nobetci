@@ -23,7 +23,7 @@ SEVERITIES = ("high", "medium", "low", "info")
 # CLI ve raporda gösterilecek Türkçe adlar
 TYPE_LABELS = {
     "sqli": "SQL enjeksiyonu",
-    "missing_headers": "Eksik güvenlik başlığı",
+    "missing_headers": "Eksik/zayıf güvenlik başlığı",
     "cors": "Gevşek CORS",
     "sensitive_exposure": "Hassas dosya/dizin ifşası",
     "open_redirect": "Açık yönlendirme",

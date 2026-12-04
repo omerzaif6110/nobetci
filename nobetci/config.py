@@ -14,7 +14,7 @@ from __future__ import annotations
 import ipaddress
 import os
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -112,14 +112,33 @@ class ScopedSession(requests.Session):
         return super().send(request, **kwargs)
 
 
+# Aktif taramada yalnızca MVP türlerine yönelik ZAP kuralları açılır:
+# 0 dizin listeleme, 20019 dış yönlendirme, 40018 SQLi. (CORS pasif taramada yakalanır.)
+# Az kural = az istek; Juice Shop'taki bellek sızıntısı yüzünden bu önemli.
+DEFAULT_ACTIVE_SCANNERS = ["0", "20019", "40018"]
+
+
+@dataclass
+class ZapSettings:
+    api_url: str = "http://127.0.0.1:8090"
+    api_key: str = ""
+    context_name: str = "nobetci"
+    seed_paths: list[str] = field(default_factory=list)
+    spider_minutes: int = 3
+    active_scan: bool = True
+    active_scan_minutes: int = 10
+    active_scanners: list[str] = field(default_factory=lambda: list(DEFAULT_ACTIVE_SCANNERS))
+    threads: int = 2
+    delay_ms: int = 100
+
+
 @dataclass
 class Config:
     operator: str
     target: str
     allowed_hosts: list[str]
     output_dir: Path
-    zap_api_url: str
-    zap_api_key: str
+    zap: ZapSettings
     wazuh_enabled: bool
     nginx_access_log: Path | None
     capture_interface: str
@@ -130,12 +149,60 @@ class Config:
     def session(self) -> ScopedSession:
         return ScopedSession(self.allowed_hosts)
 
+    def seed_urls(self) -> list[str]:
+        """Başlangıç yollarını hedefe ekleyerek tam URL listesi üretir."""
+        base = self.target.rstrip("/")
+        return [base + path for path in self.zap.seed_paths]
+
 
 def _section(data: dict, name: str) -> dict:
     value = data.get(name) or {}
     if not isinstance(value, dict):
         raise ConfigError(f"'{name}' bölümü bir sözlük (anahtar: değer) olmalı.")
     return value
+
+
+def _positive_int(section: dict, key: str, default: int) -> int:
+    value = section.get(key, default)
+    if not isinstance(value, int) or isinstance(value, bool) or value < 0:
+        raise ConfigError(f"'zap.{key}' sıfır ya da pozitif bir tam sayı olmalı.")
+    return value
+
+
+def _read_api_key(zap: dict) -> str:
+    """Öncelik: NOBETCI_ZAP_API_KEY ortam değişkeni > api_key_file > api_key."""
+    if os.environ.get("NOBETCI_ZAP_API_KEY"):
+        return os.environ["NOBETCI_ZAP_API_KEY"]
+    key_file = zap.get("api_key_file")
+    if key_file:
+        key_path = Path(key_file).expanduser()
+        # Dosya yoksa burada hata verilmez: ZAP kullanılmayan komutlar (check, report...)
+        # anahtar olmadan da çalışabilmeli. Eksik anahtar, ZAP'e bağlanırken bildirilir.
+        if key_path.is_file():
+            return key_path.read_text(encoding="utf-8").strip()
+    return str(zap.get("api_key") or "")
+
+
+def _load_zap(zap: dict) -> ZapSettings:
+    seed_paths = zap.get("seed_paths") or []
+    if not isinstance(seed_paths, list) or not all(isinstance(p, str) and p.startswith("/") for p in seed_paths):
+        raise ConfigError("'zap.seed_paths' '/' ile başlayan yollardan oluşan bir liste olmalı.")
+    scanners = zap.get("active_scanners", DEFAULT_ACTIVE_SCANNERS)
+    if not isinstance(scanners, list):
+        raise ConfigError("'zap.active_scanners' bir liste olmalı.")
+
+    return ZapSettings(
+        api_url=str(zap.get("api_url") or "http://127.0.0.1:8090"),
+        api_key=_read_api_key(zap),
+        context_name=str(zap.get("context_name") or "nobetci"),
+        seed_paths=seed_paths,
+        spider_minutes=_positive_int(zap, "spider_minutes", 3),
+        active_scan=bool(zap.get("active_scan", True)),
+        active_scan_minutes=_positive_int(zap, "active_scan_minutes", 10),
+        active_scanners=[str(s) for s in scanners],
+        threads=_positive_int(zap, "threads", 2),
+        delay_ms=_positive_int(zap, "delay_ms", 100),
+    )
 
 
 def load_config(path: str | Path) -> Config:
@@ -164,11 +231,6 @@ def load_config(path: str | Path) -> Config:
         raise ConfigError("'scope.allowed_hosts' boş olmayan bir liste olmalı.")
     allowed_hosts = [validate_scope_entry(h) for h in raw_hosts]
 
-    zap = _section(data, "zap")
-    zap_api_url = str(zap.get("api_url") or "http://127.0.0.1:8090")
-    # API anahtarı dosyaya yazılmak zorunda değil; ortam değişkeni önceliklidir.
-    zap_api_key = os.environ.get("NOBETCI_ZAP_API_KEY") or str(zap.get("api_key") or "")
-
     access_log = _section(data, "nginx").get("access_log")
 
     config = Config(
@@ -176,17 +238,18 @@ def load_config(path: str | Path) -> Config:
         target=target,
         allowed_hosts=allowed_hosts,
         output_dir=Path(data.get("output_dir") or "out"),
-        zap_api_url=zap_api_url,
-        zap_api_key=zap_api_key,
+        zap=_load_zap(_section(data, "zap")),
         wazuh_enabled=bool(_section(data, "wazuh").get("enabled", False)),
         nginx_access_log=Path(access_log) if access_log else None,
         capture_interface=str(_section(data, "capture").get("interface") or "lo"),
     )
 
-    # Hedefin ve ZAP API adresinin kendisi de kapsam içinde olmalı.
+    # Hedef, ZAP API adresi ve başlangıç adresleri de kapsam içinde olmalı.
     try:
         config.check_url(config.target)
-        config.check_url(config.zap_api_url)
+        config.check_url(config.zap.api_url)
+        for url in config.seed_urls():
+            config.check_url(url)
     except ScopeError as exc:
         raise ConfigError(f"Yapılandırma kapsam kontrolünden geçemedi: {exc}") from exc
 

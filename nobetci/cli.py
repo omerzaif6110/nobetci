@@ -16,6 +16,7 @@ from nobetci import __version__
 from nobetci.config import Config, ConfigError, ScopeError, load_config
 from nobetci.models import SEVERITY_LABELS, TYPE_LABELS, Finding, save_findings
 from nobetci.scanner.normalize import normalize_alerts
+from nobetci.scanner.zap import ZapClient, ZapError, run_scan
 
 app = typer.Typer(
     help="nobetci: web uygulaması bulgularını tara, doğrula, kapat ve adli kanıt olarak belgele.",
@@ -69,7 +70,7 @@ def check(config: ConfigOption = DEFAULT_CONFIG) -> None:
     typer.echo(f"Operatör      : {cfg.operator}")
     typer.echo(f"Hedef         : {cfg.target}")
     typer.echo(f"İzinli hostlar: {', '.join(cfg.allowed_hosts)}")
-    typer.echo(f"ZAP API       : {cfg.zap_api_url}")
+    typer.echo(f"ZAP API       : {cfg.zap.api_url}")
     typer.echo(f"Wazuh         : {'açık' if cfg.wazuh_enabled else 'kapalı'}")
     typer.secho("Kapsam kontrolü geçti.", fg=typer.colors.GREEN)
 
@@ -81,17 +82,33 @@ def scan(
         Optional[Path],
         typer.Option("--zap-json", help="Canlı tarama yerine ZAP'ten dışa aktarılmış uyarı JSON'unu içe aktar."),
     ] = None,
+    no_active: Annotated[
+        bool, typer.Option("--no-active", help="Yalnızca spider + pasif tarama yap (hedefe saldırı yükü gönderme).")
+    ] = False,
 ) -> None:
     """ZAP ile hedefi tarar ve bulguları kaydeder."""
     cfg = _load(config)
-    if zap_json is None:
-        _not_ready("scan (canlı ZAP taraması)")
 
-    try:
-        alerts = json.loads(zap_json.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
-        typer.secho(f"HATA: ZAP JSON dosyası okunamadı: {exc}", fg=typer.colors.RED, err=True)
-        raise typer.Exit(code=2)
+    if zap_json is not None:
+        try:
+            alerts = json.loads(zap_json.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            typer.secho(f"HATA: ZAP JSON dosyası okunamadı: {exc}", fg=typer.colors.RED, err=True)
+            raise typer.Exit(code=2)
+    else:
+        try:
+            alerts = run_scan(cfg, ZapClient(cfg), log=typer.echo, active=not no_active)
+        except ZapError as exc:
+            typer.secho(f"HATA: {exc}", fg=typer.colors.RED, err=True)
+            raise typer.Exit(code=3)
+        except ScopeError as exc:
+            typer.secho(f"HATA: {exc}", fg=typer.colors.RED, err=True)
+            raise typer.Exit(code=2)
+        # Ham ZAP çıktısı da saklanır: bulgunun kaynağı sonradan gösterilebilsin.
+        raw_path = cfg.output_dir / "zap_alerts.json"
+        raw_path.parent.mkdir(parents=True, exist_ok=True)
+        raw_path.write_text(json.dumps({"alerts": alerts}, ensure_ascii=False, indent=2), encoding="utf-8")
+        typer.echo(f"Ham ZAP çıktısı: {raw_path}")
 
     findings = normalize_alerts(alerts)
     out_path = save_findings(findings, cfg.output_dir / "findings.json")
@@ -100,11 +117,11 @@ def scan(
 
 
 def _print_findings(findings: list[Finding]) -> None:
-    typer.echo(f"{'KİMLİK':<14} {'ŞİDDET':<7} {'TÜR':<27} {'YÖNTEM':<6} URL")
+    typer.echo(f"{'KİMLİK':<14} {'ŞİDDET':<7} {'TÜR':<29} {'YÖNTEM':<6} URL")
     for f in findings:
         url = f.url if len(f.url) <= 60 else f.url[:57] + "..."
         typer.echo(
-            f"{f.id:<14} {SEVERITY_LABELS[f.severity]:<7} {TYPE_LABELS[f.type]:<27} {f.method:<6} {url}"
+            f"{f.id:<14} {SEVERITY_LABELS[f.severity]:<7} {TYPE_LABELS[f.type]:<29} {f.method:<6} {url}"
         )
 
 

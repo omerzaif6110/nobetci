@@ -24,8 +24,29 @@ output_dir: "out"
 
 zap:
   api_url: "http://127.0.0.1:8090"
-  # Anahtarı buraya yazmak yerine NOBETCI_ZAP_API_KEY ortam değişkeni önerilir.
-  api_key: ""
+  # Anahtar repoya girmesin diye dosyadan okunur (scripts/start-zap.sh üretir).
+  # NOBETCI_ZAP_API_KEY ortam değişkeni varsa o önceliklidir.
+  api_key_file: "~/.config/nobetci/zap-api-key"
+  context_name: "nobetci"
+
+  # Juice Shop tek sayfalık (SPA) bir uygulama; klasik spider API uçlarını bulamaz.
+  # Bu yollar taramadan önce ziyaret edilir ve aktif tarama yalnızca bunlara yapılır.
+  seed_paths:
+    - "/rest/products/search?q=elma"
+    - "/redirect?to=https://github.com/juice-shop/juice-shop"
+    - "/ftp/"
+    - "/api/Products"
+    - "/api/Feedbacks"
+
+  # Juice Shop'ta istek başına bellek sızıntısı var: düşük hız, kısa süre.
+  spider_minutes: 3
+  active_scan: true
+  active_scan_minutes: 10
+  threads: 2
+  delay_ms: 100
+  # Yalnızca MVP türlerine yönelik kurallar: 0 dizin listeleme, 20019 dış yönlendirme,
+  # 40018 SQLi. CORS pasif taramada yakalanır. Kurulumda olmayan kural atlanır.
+  active_scanners: ["0", "20019", "40018"]
 
 wazuh:
   # Kapalıysa kural testi (wazuh-logtest) adımı atlanır; araç çalışmaya devam eder.

@@ -24,8 +24,8 @@ def by_type(findings, finding_type):
 
 
 def test_total_after_dedup_and_false_positive(findings):
-    # 10 uyarı: 1 yanlış pozitif atlanır, 2 tekrar birleşir -> 7 bulgu
-    assert len(findings) == 7
+    # 14 uyarı: 1 yanlış pozitif atlanır, 4 tekrar birleşir -> 9 bulgu
+    assert len(findings) == 9
 
 
 def test_sqli_mapped(findings):
@@ -41,8 +41,13 @@ def test_sqli_mapped(findings):
 
 def test_header_alerts_are_site_wide(findings):
     headers = by_type(findings, "missing_headers")
-    # CSP (iki sayfada görüldü, tek bulgu) + Server sürüm sızıntısı
-    assert sorted(f.plugin_id for f in headers) == ["10036", "10038"]
+    # CSP yok + Server sürüm sızıntısı + CSP zayıflığının iki ayrı alt türü
+    assert sorted(f.plugin_id for f in headers) == ["10036", "10038", "10055", "10055"]
+
+
+def test_csp_weakness_subtypes_kept_apart(findings):
+    titles = sorted(f.title for f in findings if f.plugin_id == "10055")
+    assert titles == ["CSP: script-src unsafe-eval", "CSP: script-src unsafe-inline"]
 
 
 def test_cors_dedup(findings):
@@ -64,6 +69,7 @@ def test_open_redirect(findings):
 
 
 def test_unknown_goes_to_manual_review(findings):
+    # İki farklı sayfada görülse de tek bulgu
     (unknown,) = by_type(findings, "unknown")
     assert unknown.title == "Modern Web Application"
     assert unknown.cwe is None       # ZAP'te -1
@@ -81,7 +87,7 @@ def test_ids_stable_between_runs(alerts):
 
 
 def test_accepts_plain_list(alerts):
-    assert len(normalize_alerts(alerts["alerts"], now=NOW)) == 7
+    assert len(normalize_alerts(alerts["alerts"], now=NOW)) == 9
 
 
 def test_classify_falls_back_to_cwe():

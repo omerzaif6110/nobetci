@@ -73,7 +73,7 @@ def test_zap_api_out_of_scope_rejected(tmp_path):
 def test_zap_api_key_from_env(tmp_path, monkeypatch):
     monkeypatch.setenv("NOBETCI_ZAP_API_KEY", "ortamdan-gelen")
     cfg = load_config(EXAMPLE_CONFIG)
-    assert cfg.zap_api_key == "ortamdan-gelen"
+    assert cfg.zap.api_key == "ortamdan-gelen"
 
 
 # --- İzinli liste girdileri -------------------------------------------------
@@ -177,3 +177,61 @@ def test_session_blocks_redirect_out_of_scope():
     with pytest.raises(ScopeError, match="evil.example"):
         session.get("http://127.0.0.1:8080/redirect")
     assert adapter.sent_urls == ["http://127.0.0.1:8080/redirect"]
+
+
+# --- ZAP ayarları -----------------------------------------------------------
+
+ZAP_BASE = """
+operator: "x"
+target: "http://127.0.0.1:8080"
+scope:
+  allowed_hosts: [127.0.0.1]
+"""
+
+
+def test_zap_defaults(tmp_path, monkeypatch):
+    monkeypatch.delenv("NOBETCI_ZAP_API_KEY", raising=False)
+    cfg = load_config(write_config(tmp_path, ZAP_BASE))
+    assert cfg.zap.threads == 2
+    assert cfg.zap.active_scan is True
+    assert "40018" in cfg.zap.active_scanners
+    assert cfg.zap.api_key == ""
+
+
+def test_seed_urls_joined_with_target(tmp_path):
+    body = ZAP_BASE + 'zap:\n  seed_paths: ["/ftp/", "/api/Products"]\n'
+    cfg = load_config(write_config(tmp_path, body))
+    assert cfg.seed_urls() == ["http://127.0.0.1:8080/ftp/", "http://127.0.0.1:8080/api/Products"]
+
+
+def test_seed_path_must_start_with_slash(tmp_path):
+    body = ZAP_BASE + 'zap:\n  seed_paths: ["http://example.com/"]\n'
+    with pytest.raises(ConfigError, match="seed_paths"):
+        load_config(write_config(tmp_path, body))
+
+
+def test_negative_threads_rejected(tmp_path):
+    with pytest.raises(ConfigError, match="threads"):
+        load_config(write_config(tmp_path, ZAP_BASE + "zap:\n  threads: -1\n"))
+
+
+def test_api_key_file(tmp_path, monkeypatch):
+    monkeypatch.delenv("NOBETCI_ZAP_API_KEY", raising=False)
+    key_file = tmp_path / "key"
+    key_file.write_text("dosyadaki-anahtar\n", encoding="utf-8")
+    body = ZAP_BASE + f'zap:\n  api_key: "yedek"\n  api_key_file: "{key_file}"\n'
+    assert load_config(write_config(tmp_path, body)).zap.api_key == "dosyadaki-anahtar"
+
+
+def test_env_key_beats_key_file(tmp_path, monkeypatch):
+    monkeypatch.setenv("NOBETCI_ZAP_API_KEY", "ortam")
+    key_file = tmp_path / "key"
+    key_file.write_text("dosya", encoding="utf-8")
+    body = ZAP_BASE + f'zap:\n  api_key_file: "{key_file}"\n'
+    assert load_config(write_config(tmp_path, body)).zap.api_key == "ortam"
+
+
+def test_missing_key_file_is_not_a_config_error(tmp_path, monkeypatch):
+    monkeypatch.delenv("NOBETCI_ZAP_API_KEY", raising=False)
+    body = ZAP_BASE + f'zap:\n  api_key_file: "{tmp_path / "yok"}"\n'
+    assert load_config(write_config(tmp_path, body)).zap.api_key == ""

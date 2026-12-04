@@ -11,4 +11,6 @@ sızıntısı (10036), Modern Web Application (10109), `/ftp` dizin listeleme, a
 Testlerin kapsadığı özel durumlar:
 - Aynı başlık uyarısı iki farklı sayfada → tek bulguya indirgenmeli.
 - `confidence: "False Positive"` olan uyarı → atlanmalı.
-- `cweid: "-1"` ve bilinmeyen kural (10109) → `unknown` (manuel inceleme).
+- `cweid: "-1"` ve bilinmeyen kural (10109) → `unknown` (manuel inceleme); iki sayfada görülse de tek bulgu.
+- CSP zayıflığı (10055) canlı lab taramasında görüldü (nginx'e CSP eklendikten sonra);
+  aynı kuralın farklı alt türleri (`alertRef` 10055-5, 10055-10) ayrı bulgu kalmalı.

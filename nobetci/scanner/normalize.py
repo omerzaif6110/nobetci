@@ -18,6 +18,7 @@ PLUGIN_TYPES = {
     "40022": "sqli", "40024": "sqli", "40027": "sqli", "90018": "sqli",
     # Güvenlik başlıkları (eksik ya da sürüm sızdıran)
     "10038": "missing_headers",  # Content-Security-Policy yok
+    "10055": "missing_headers",  # CSP var ama zayıf (unsafe-inline, unsafe-eval...)
     "10020": "missing_headers",  # X-Frame-Options yok
     "10021": "missing_headers",  # X-Content-Type-Options yok
     "10035": "missing_headers",  # Strict-Transport-Security yok
@@ -51,7 +52,8 @@ CWE_TYPES = {
 RISK_TO_SEVERITY = {"High": "high", "Medium": "medium", "Low": "low", "Informational": "info"}
 
 # Bu türler sayfaya değil siteye aittir: aynı eksik başlık 75 sayfada da çıksa tek bulgudur.
-SITE_WIDE_TYPES = {"missing_headers", "cors"}
+# Bilinmeyen türler de site genelinde tekilleştirilir; tüm örnekler ham ZAP çıktısında durur.
+SITE_WIDE_TYPES = {"missing_headers", "cors", "unknown"}
 
 EVIDENCE_MAX_LEN = 200
 
@@ -73,16 +75,18 @@ def classify(plugin_id: str, cwe: int | None) -> str:
     return "unknown"
 
 
-def _dedup_key(finding_type: str, plugin_id: str, method: str, url: str, param: str) -> tuple:
+def _dedup_key(finding_type: str, rule: str, method: str, url: str, param: str) -> tuple:
+    """rule: ZAP'in alertRef değeri (ör. 10055-6). Aynı kuralın alt türlerini ayırır."""
     if finding_type in SITE_WIDE_TYPES:
-        return (finding_type, plugin_id)
+        return (finding_type, rule)
     path = urlsplit(url)._replace(query="", fragment="").geturl()
-    return (finding_type, plugin_id, method, path, param)
+    return (finding_type, rule, method, path, param)
 
 
 def alert_to_finding(alert: dict, now: str | None = None) -> Finding:
     """Tek bir ZAP uyarısını Finding'e çevirir."""
     plugin_id = str(alert.get("pluginId", ""))
+    rule = str(alert.get("alertRef") or plugin_id)
     cwe = _parse_cwe(alert.get("cweid"))
     finding_type = classify(plugin_id, cwe)
     method = str(alert.get("method") or "GET").upper()
@@ -91,7 +95,7 @@ def alert_to_finding(alert: dict, now: str | None = None) -> Finding:
     evidence = str(alert.get("evidence") or alert.get("attack") or "")
 
     return Finding(
-        id=make_id(*map(str, _dedup_key(finding_type, plugin_id, method, url, param))),
+        id=make_id(*map(str, _dedup_key(finding_type, rule, method, url, param))),
         type=finding_type,
         cwe=cwe,
         severity=RISK_TO_SEVERITY.get(alert.get("risk"), "info"),
