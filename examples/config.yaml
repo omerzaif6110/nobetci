@@ -68,6 +68,8 @@ wazuh:
   # Wazuh manager konteyneri (lab/wazuh compose projesi). Alarm satırları kanıt paketine girer.
   container: "wsa-wazuh-wazuh.manager-1"
   alerts_path: "/var/ossec/logs/alerts/alerts.json"
+  # Üretilen kuralların kimlik başlangıcı. Lab'daki elle yazılmış kurallar 100100-100199'da.
+  rule_id_base: 100500
 
 nginx:
   access_log: "../Web-Security-Assessment/lab/logs/nginx/access.log"

@@ -1,0 +1,46 @@
+Starting wazuh-logtest v4.14.10
+Type one log per line
+
+
+**Phase 1: Completed pre-decoding.
+	full event: '172.30.20.1 - - [05/Dec/2026:09:20:42 +0000] "GET /rest/products/search?q=nobetci%27 HTTP/1.1" 500 1006 "-" "python-requests/2.34.2"'
+
+**Phase 2: Completed decoding.
+	name: 'web-accesslog'
+	id: '500'
+	protocol: 'GET'
+	srcip: '172.30.20.1'
+	url: '/rest/products/search?q=nobetci%27'
+
+**Phase 3: Completed filtering (rules).
+	id: '100101'
+	level: '10'
+	description: 'WSA: SQL injection (tırnak/boolean kalıbı) - URL sorgu dizesinde'
+	groups: '['web', 'attack', 'wsa_custom', 'attack', 'sql_injection']'
+	firedtimes: '1'
+
+	mail: 'False'
+	mitre.id: '['T1190']'
+	mitre.tactic: '['Initial Access']'
+	mitre.technique: '['Exploit Public-Facing Application']'
+	pci_dss: '['6.5.1']'
+**Alert to be generated.
+
+**Phase 1: Completed pre-decoding.
+	full event: '172.30.20.1 - - [05/Dec/2026:09:20:42 +0000] "GET /rest/products/search?q=elma HTTP/1.1" 200 30 "-" "python-requests/2.34.2"'
+
+**Phase 2: Completed decoding.
+	name: 'web-accesslog'
+	id: '200'
+	protocol: 'GET'
+	srcip: '172.30.20.1'
+	url: '/rest/products/search?q=elma'
+
+**Phase 3: Completed filtering (rules).
+	id: '31100'
+	level: '0'
+	description: 'Access log messages grouped.'
+	groups: '['web', 'accesslog']'
+	firedtimes: '1'
+	mail: 'False'
+

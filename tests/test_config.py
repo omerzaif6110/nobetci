@@ -236,3 +236,9 @@ def test_missing_key_file_is_not_a_config_error(tmp_path, monkeypatch):
     monkeypatch.delenv("NOBETCI_ZAP_API_KEY", raising=False)
     body = ZAP_BASE + f'zap:\n  api_key_file: "{tmp_path / "yok"}"\n'
     assert load_config(write_config(tmp_path, body)).zap.api_key == ""
+
+
+def test_rule_id_base_must_be_in_local_range(tmp_path):
+    body = ZAP_BASE + "wazuh:\n  rule_id_base: 5000\n"
+    with pytest.raises(ConfigError, match="rule_id_base"):
+        load_config(write_config(tmp_path, body))

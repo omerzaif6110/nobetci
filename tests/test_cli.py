@@ -70,7 +70,7 @@ def test_scan_bad_zap_json(tmp_path):
 
 
 def test_unimplemented_command_exits_nonzero():
-    result = runner.invoke(app, ["rules", "--config", EXAMPLE_CONFIG])
+    result = runner.invoke(app, ["harden", "--config", EXAMPLE_CONFIG])
     assert result.exit_code == 1
     assert "henüz hazır değil" in result.output
 
@@ -128,3 +128,27 @@ def test_evidence_collect_requires_verified_findings(tmp_path):
     result = runner.invoke(app, ["evidence", "collect", "-c", str(config)])
     assert result.exit_code == 1
     assert "Doğrulanmış bulgu yok" in result.output
+
+
+def test_rules_without_findings_file(tmp_path):
+    config = tmp_path / "config.yaml"
+    config.write_text(f'operator: "x"\ntarget: "http://127.0.0.1:8080"\noutput_dir: "{tmp_path / "out"}"\n'
+                      "scope:\n  allowed_hosts: [127.0.0.1]\n", encoding="utf-8")
+    result = runner.invoke(app, ["rules", "-c", str(config)])
+    assert result.exit_code == 2
+
+
+def test_rules_no_test_writes_xml(tmp_path):
+    out = tmp_path / "out"
+    out.mkdir()
+    (out / "findings.json").write_text(json.dumps([{
+        "id": "F-1", "type": "sqli", "cwe": 89, "severity": "high",
+        "url": "http://127.0.0.1:8080/rest/products/search?q=a%27", "method": "GET", "param": "q",
+        "evidence": "", "verified": True}]), encoding="utf-8")
+    config = tmp_path / "config.yaml"
+    config.write_text(f'operator: "x"\ntarget: "http://127.0.0.1:8080"\noutput_dir: "{out}"\n'
+                      "scope:\n  allowed_hosts: [127.0.0.1]\n", encoding="utf-8")
+    result = runner.invoke(app, ["rules", "-c", str(config), "--no-test"])
+    assert result.exit_code == 0, result.output
+    assert "1 kural tanımı üretildi" in result.output
+    assert 'id="100500"' in (out / "rules" / "nobetci_rules.xml").read_text(encoding="utf-8")

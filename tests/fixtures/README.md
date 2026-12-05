@@ -21,3 +21,10 @@ Testlerin kapsadığı özel durumlar:
 (2026-12-04, lab sertleştirilmiş hâlde: CSP var, `/ftp` ve yönlendirme atlatması nginx'te 403).
 Yalnızca testlerin ihtiyaç duyduğu başlıklar tutuldu. Sertleştirme öncesi (Faz 3) davranışlar
 `tests/test_verify.py` içinde `FAZ3` sözlüğünde ayrıca tanımlıdır.
+
+## wazuh_logtest_output.txt
+
+Lab'daki Wazuh 4.14 manager konteynerinde çalıştırılan **gerçek** `wazuh-logtest` çıktısı
+(2026-12-05): tek oturumda bir SQLi satırı (kural 100101 tetikleniyor) ve bir masum arama satırı
+(yalnızca temel kural 31100). Phase 2'deki `id: '500'` HTTP durum kodudur; ayrıştırıcının bunu
+kural kimliği sanmaması test edilir.

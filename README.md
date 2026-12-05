@@ -4,7 +4,7 @@ Web uygulaması güvenlik değerlendirmesini uçtan uca otomatikleştiren komut 
 
 **Tara → Doğrula → Tespit kuralı üret → Sertleştirme önerisi üret → Yeniden test et → Adli kanıt paketi oluştur → Rapor**
 
-> Durum: geliştirme aşamasında (MVP). Çalışan kısımlar: kapsam kontrolü, ZAP taraması, bulgu normalizasyonu, doğrulama ve adli kanıt paketi.
+> Durum: geliştirme aşamasında (MVP). Çalışan kısımlar: kapsam kontrolü, ZAP taraması, bulgu normalizasyonu, doğrulama, adli kanıt paketi ve Wazuh kural üretimi.
 
 ## Kurulum
 
@@ -90,6 +90,31 @@ bağımsız kayıtları toplanır:
   (pakete yazmak paketin hash'ini değiştirirdi).
 - tshark ya da Wazuh yoksa araç çökmez; eksik kayıt manifest'teki notlara yazılır.
 - Var olan bir kanıt klasörünün üzerine asla yazılmaz.
+
+## Wazuh tespit kuralları
+
+```bash
+nobetci rules -c config.yaml            # kural üret + wazuh-logtest ile dene
+nobetci rules -c config.yaml --no-test  # yalnızca XML üret
+```
+
+Doğrulanan bulgulardan `out/rules/nobetci_rules.xml` üretilir. Kurallar nginx access log'unu çözen
+hazır Wazuh kurallarının (31100/31108) altına bağlanır ve istek satırındaki URL'ye bakar.
+
+| Bulgu türü | Üretilen kural |
+|---|---|
+| SQL enjeksiyonu | Uç nokta + parametreye özel tırnak/boolean deseni (seviye 12) |
+| Açık yönlendirme | Parametrede dış adres şeması (seviye 8) |
+| Hassas dosya/dizin | Yola erişim (seviye 10) |
+| Yetkisiz veri ifşası | Erişim kaydı (seviye 5) + 60 sn'de aynı IP'den 10 istek (seviye 10) |
+| Başlıklar, CORS | Kural yok: yanıt başlıkları access log'da görünmez; nedeni XML'e not düşülür |
+
+- Her kural bir **saldırı** örneğiyle (tetiklenmeli) ve bir **masum** örnekle (tetiklenmemeli) denenir.
+- Wazuh açıksa kurallar konteynere geçici olarak kopyalanır, `wazuh-logtest` ile denenir ve silinir;
+  çalışan manager yeniden başlatılmaz, kurallar kalıcı olarak yüklenmez.
+- Kural kimlikleri `wazuh.rule_id_base` değerinden başlar (varsayılan 100500).
+- Tespit sınırı: access log istek gövdesini ve `Authorization` başlığını görmez; gövdedeki saldırılar
+  (ör. giriş formunda SQLi) bu yöntemle yakalanamaz.
 
 ## Etik kullanım: kapsam kilidi
 

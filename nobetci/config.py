@@ -147,6 +147,8 @@ class Config:
     # Wazuh manager Docker konteynerinin adı ve içindeki alarm dosyası
     wazuh_container: str = ""
     wazuh_alerts_path: str = "/var/ossec/logs/alerts/alerts.json"
+    # Üretilen kuralların kimlik aralığının başlangıcı (yerel kurallar için 100000-120000 ayrılmıştır)
+    wazuh_rule_id_base: int = 100500
 
     def check_url(self, url: str) -> None:
         check_url(url, self.allowed_hosts)
@@ -186,6 +188,13 @@ def _read_api_key(zap: dict) -> str:
         if key_path.is_file():
             return key_path.read_text(encoding="utf-8").strip()
     return str(zap.get("api_key") or "")
+
+
+def _rule_id_base(wazuh: dict) -> int:
+    value = wazuh.get("rule_id_base", 100500)
+    if not isinstance(value, int) or not 100000 <= value <= 119900:
+        raise ConfigError("'wazuh.rule_id_base' 100000 ile 119900 arasında olmalı (Wazuh yerel kural aralığı).")
+    return value
 
 
 def _path_list(section: dict, section_name: str, key: str) -> list[str]:
@@ -257,6 +266,7 @@ def load_config(path: str | Path) -> Config:
         wazuh_container=str(_section(data, "wazuh").get("container") or ""),
         wazuh_alerts_path=str(_section(data, "wazuh").get("alerts_path")
                               or "/var/ossec/logs/alerts/alerts.json"),
+        wazuh_rule_id_base=_rule_id_base(_section(data, "wazuh")),
     )
 
     # Hedef, ZAP API adresi ve başlangıç adresleri de kapsam içinde olmalı.

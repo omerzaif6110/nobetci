@@ -7,7 +7,9 @@ Akış: scan -> verify -> rules -> harden -> retest -> evidence -> report
 from __future__ import annotations
 
 import json
+import subprocess
 import zipfile
+from dataclasses import asdict
 from pathlib import Path
 from typing import Annotated, Optional
 
@@ -15,6 +17,7 @@ import typer
 
 from nobetci import __version__
 from nobetci.config import Config, ConfigError, ScopeError, load_config
+from nobetci.detection.wazuh import build_rules, render_xml, run_logtest
 from nobetci.evidence.collector import collect
 from nobetci.evidence.package import build_manifest, package, read_operator, record_verification, verify_package
 from nobetci.models import SEVERITY_LABELS, TYPE_LABELS, Finding, load_findings, save_findings, utc_now
@@ -162,10 +165,53 @@ def verify(config: ConfigOption = DEFAULT_CONFIG) -> None:
 
 
 @app.command()
-def rules(config: ConfigOption = DEFAULT_CONFIG) -> None:
+def rules(
+    config: ConfigOption = DEFAULT_CONFIG,
+    no_test: Annotated[bool, typer.Option("--no-test", help="wazuh-logtest ile deneme yapma.")] = False,
+) -> None:
     """Doğrulanan bulgular için Wazuh tespit kuralları üretir."""
-    _load(config)
-    _not_ready("rules")
+    cfg = _load(config)
+    findings_path = cfg.output_dir / "findings.json"
+    if not findings_path.is_file():
+        typer.secho(f"HATA: {findings_path} bulunamadı. Önce 'scan' ve 'verify' çalıştırın.",
+                    fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=2)
+
+    specs, notes = build_rules(load_findings(findings_path), cfg.wazuh_rule_id_base)
+    xml = render_xml(specs, notes)
+    rules_dir = cfg.output_dir / "rules"
+    rules_dir.mkdir(parents=True, exist_ok=True)
+    xml_path = rules_dir / "nobetci_rules.xml"
+    xml_path.write_text(xml, encoding="utf-8")
+
+    typer.echo(f"{len(specs)} kural tanımı üretildi: {xml_path}")
+    for spec in specs:
+        typer.echo(f"  {', '.join(spec.ids()):<14} seviye {spec.level:<3} {spec.description}")
+    for note in notes:
+        typer.secho(f"  Kural yok: {note}", fg=typer.colors.YELLOW)
+
+    if no_test or not specs:
+        return
+    if not (cfg.wazuh_enabled and cfg.wazuh_container):
+        typer.secho("Wazuh kapalı; wazuh-logtest denemesi atlandı.", fg=typer.colors.YELLOW)
+        return
+    try:
+        results = run_logtest(cfg.wazuh_container, xml, specs)
+    except (RuntimeError, OSError, subprocess.SubprocessError) as exc:
+        typer.secho(f"wazuh-logtest çalıştırılamadı, deneme atlandı: {exc}", fg=typer.colors.YELLOW)
+        return
+
+    typer.echo("wazuh-logtest sonuçları:")
+    for r in results:
+        mark, color = ("[ OK ]", typer.colors.GREEN) if r.ok else ("[HATA]", typer.colors.RED)
+        typer.secho(f"  {mark} kural {r.rule_id:<7} {r.label:<8} -> {r.message}", fg=color)
+    (rules_dir / "logtest.json").write_text(
+        json.dumps([asdict(r) for r in results], ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    passed = sum(r.ok for r in results)
+    typer.echo(f"{passed}/{len(results)} deneme başarılı. Kurallar Wazuh'a otomatik YÜKLENMEDİ; "
+               f"kurulum için dosyanın başındaki nota bakın.")
+    if passed != len(results):
+        raise typer.Exit(code=1)
 
 
 @app.command()
