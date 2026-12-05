@@ -144,6 +144,9 @@ class Config:
     capture_interface: str
     unauth_api_paths: list[str] = field(default_factory=list)
     sensitive_paths: list[str] = field(default_factory=list)
+    # Wazuh manager Docker konteynerinin adı ve içindeki alarm dosyası
+    wazuh_container: str = ""
+    wazuh_alerts_path: str = "/var/ossec/logs/alerts/alerts.json"
 
     def check_url(self, url: str) -> None:
         check_url(url, self.allowed_hosts)
@@ -251,6 +254,9 @@ def load_config(path: str | Path) -> Config:
         capture_interface=str(_section(data, "capture").get("interface") or "lo"),
         unauth_api_paths=_path_list(_section(data, "verify"), "verify", "unauth_api_paths"),
         sensitive_paths=_path_list(_section(data, "verify"), "verify", "sensitive_paths"),
+        wazuh_container=str(_section(data, "wazuh").get("container") or ""),
+        wazuh_alerts_path=str(_section(data, "wazuh").get("alerts_path")
+                              or "/var/ossec/logs/alerts/alerts.json"),
     )
 
     # Hedef, ZAP API adresi ve başlangıç adresleri de kapsam içinde olmalı.

@@ -4,7 +4,7 @@ Web uygulaması güvenlik değerlendirmesini uçtan uca otomatikleştiren komut 
 
 **Tara → Doğrula → Tespit kuralı üret → Sertleştirme önerisi üret → Yeniden test et → Adli kanıt paketi oluştur → Rapor**
 
-> Durum: geliştirme aşamasında (MVP). Çalışan kısımlar: kapsam kontrolü, ZAP taraması, bulgu normalizasyonu ve doğrulama.
+> Durum: geliştirme aşamasında (MVP). Çalışan kısımlar: kapsam kontrolü, ZAP taraması, bulgu normalizasyonu, doğrulama ve adli kanıt paketi.
 
 ## Kurulum
 
@@ -62,6 +62,34 @@ Tarayıcı bulguları hedefe yeniden sorularak teyit edilir; her bulgu **DOĞRUL
 - `verify.unauth_api_paths` ve `verify.sensitive_paths` ile ZAP'in kaçırdığı durumlar da kontrol edilir;
   yalnızca doğrulananlar bulgu olarak eklenir.
 - Her doğrulamanın ham istek/yanıtı `out/verification.json` dosyasına yazılır (kanıt paketinin girdisi).
+
+## Adli kanıt paketi
+
+```bash
+nobetci evidence collect -c config.yaml          # topla + paketle
+nobetci evidence verify out/evidence/EV-....zip  # paketin ve zincirin bütünlüğünü kontrol et
+sha256sum -c out/evidence/EV-....zip.sha256      # aynı kontrol, araç olmadan
+```
+
+Her doğrulanan bulgu için doğrulama isteği **tshark kaydı altında yeniden gönderilir** ve aynı anın
+bağımsız kayıtları toplanır:
+
+| Dosya | İçerik | Kimin gözünden |
+|---|---|---|
+| `http_N.txt` | Ham HTTP istek ve yanıtı | Araç |
+| `capture.pcap` | Ağ trafiği | tshark |
+| `nginx_access.log` | Yalnızca bu isteklerin log satırları (dosya ofsetiyle) | Sunucu |
+| `wazuh_alerts.json` | Bu nginx satırlarından üretilen alarmlar | SIEM (Wazuh açıksa) |
+| `result.json` | Toplama anında bulgu hâlâ doğrulanıyor mu | Araç |
+
+- Her dosyanın SHA-256 değeri hem `manifest.json`'a hem gözetim zincirine (`custody.log`) yazılır.
+- Gözetim zincirinde her satır bir önceki satırın hash'ini taşır; satır değiştirme, silme ya da
+  araya ekleme `evidence verify` ile tespit edilir. Zincirin ucu (son hash) ekrana ve rapora yazılır.
+- Paket zip'lenir; zip'in hash'i `<paket>.zip.sha256` yan dosyasına yazılır.
+- `evidence verify` sonucu paketin içine değil, yanındaki çalışma kaydına `verified` satırı olarak eklenir
+  (pakete yazmak paketin hash'ini değiştirirdi).
+- tshark ya da Wazuh yoksa araç çökmez; eksik kayıt manifest'teki notlara yazılır.
+- Var olan bir kanıt klasörünün üzerine asla yazılmaz.
 
 ## Etik kullanım: kapsam kilidi
 

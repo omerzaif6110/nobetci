@@ -63,8 +63,11 @@ verify:
     - "/ftp/package.json.bak"
 
 wazuh:
-  # Kapalıysa kural testi (wazuh-logtest) adımı atlanır; araç çalışmaya devam eder.
-  enabled: false
+  # Kapalıysa ya da konteyner çalışmıyorsa Wazuh adımları atlanır; araç çalışmaya devam eder.
+  enabled: true
+  # Wazuh manager konteyneri (lab/wazuh compose projesi). Alarm satırları kanıt paketine girer.
+  container: "wsa-wazuh-wazuh.manager-1"
+  alerts_path: "/var/ossec/logs/alerts/alerts.json"
 
 nginx:
   access_log: "../Web-Security-Assessment/lab/logs/nginx/access.log"

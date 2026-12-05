@@ -100,3 +100,31 @@ def test_verify_without_findings_file(tmp_path):
     result = runner.invoke(app, ["verify", "-c", str(config)])
     assert result.exit_code == 2
     assert "Önce 'nobetci scan'" in result.output
+
+
+def test_evidence_verify_missing_package(tmp_path):
+    result = runner.invoke(app, ["evidence", "verify", str(tmp_path / "yok.zip")])
+    assert result.exit_code == 2
+    assert "Paket bulunamadı" in result.output
+
+
+def test_evidence_verify_not_a_zip(tmp_path):
+    bad = tmp_path / "bozuk.zip"
+    bad.write_text("zip değil", encoding="utf-8")
+    result = runner.invoke(app, ["evidence", "verify", str(bad)])
+    assert result.exit_code == 1
+    assert "okunamadı" in result.output
+
+
+def test_evidence_collect_requires_verified_findings(tmp_path):
+    out = tmp_path / "out"
+    out.mkdir()
+    (out / "findings.json").write_text(json.dumps([{
+        "id": "F-1", "type": "sqli", "cwe": 89, "severity": "high", "url": "http://127.0.0.1:8080/",
+        "method": "GET", "param": "q", "evidence": "", "verified": False}]), encoding="utf-8")
+    config = tmp_path / "config.yaml"
+    config.write_text(f'operator: "x"\ntarget: "http://127.0.0.1:8080"\noutput_dir: "{out}"\n'
+                      "scope:\n  allowed_hosts: [127.0.0.1]\n", encoding="utf-8")
+    result = runner.invoke(app, ["evidence", "collect", "-c", str(config)])
+    assert result.exit_code == 1
+    assert "Doğrulanmış bulgu yok" in result.output

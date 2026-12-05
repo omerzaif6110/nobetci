@@ -37,7 +37,8 @@ def test_example_config_loads():
     cfg = load_config(EXAMPLE_CONFIG)
     assert cfg.target == "http://127.0.0.1:8080"
     assert "juice-shop" in cfg.allowed_hosts
-    assert cfg.wazuh_enabled is False
+    assert cfg.wazuh_enabled is True
+    assert cfg.wazuh_container == "wsa-wazuh-wazuh.manager-1"
 
 
 def test_missing_file_raises(tmp_path):

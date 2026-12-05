@@ -7,6 +7,7 @@ Akış: scan -> verify -> rules -> harden -> retest -> evidence -> report
 from __future__ import annotations
 
 import json
+import zipfile
 from pathlib import Path
 from typing import Annotated, Optional
 
@@ -14,7 +15,9 @@ import typer
 
 from nobetci import __version__
 from nobetci.config import Config, ConfigError, ScopeError, load_config
-from nobetci.models import SEVERITY_LABELS, TYPE_LABELS, Finding, load_findings, save_findings
+from nobetci.evidence.collector import collect
+from nobetci.evidence.package import build_manifest, package, read_operator, record_verification, verify_package
+from nobetci.models import SEVERITY_LABELS, TYPE_LABELS, Finding, load_findings, save_findings, utc_now
 from nobetci.scanner.normalize import normalize_alerts
 from nobetci.scanner.zap import ZapClient, ZapError, run_scan
 from nobetci.verify import save_results, status_of, verify_all
@@ -180,18 +183,74 @@ def retest(config: ConfigOption = DEFAULT_CONFIG) -> None:
 
 
 @evidence_app.command("collect")
-def evidence_collect(config: ConfigOption = DEFAULT_CONFIG) -> None:
+def evidence_collect(
+    config: ConfigOption = DEFAULT_CONFIG,
+    no_pcap: Annotated[bool, typer.Option("--no-pcap", help="tshark ile ağ kaydı alma.")] = False,
+) -> None:
     """Doğrulanan bulgular için kanıt toplar ve paketler."""
-    _load(config)
-    _not_ready("evidence collect")
+    cfg = _load(config)
+    findings_path = cfg.output_dir / "findings.json"
+    if not findings_path.is_file():
+        typer.secho(f"HATA: {findings_path} bulunamadı. Önce 'scan' ve 'verify' çalıştırın.",
+                    fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=2)
+    findings = load_findings(findings_path)
+    if not any(f.verified for f in findings):
+        typer.secho("Doğrulanmış bulgu yok; önce 'nobetci verify' çalıştırın.", fg=typer.colors.YELLOW, err=True)
+        raise typer.Exit(code=1)
+
+    run_id = "EV-" + utc_now().replace("-", "").replace(":", "")
+    run_dir = cfg.output_dir / "evidence" / run_id
+    raw = [cfg.output_dir / "zap_alerts.json", cfg.output_dir / "verification.json"]
+    typer.echo(f"Kanıt toplanıyor: {run_dir}")
+    try:
+        collector, results = collect(cfg, findings, run_dir, raw_files=raw, capture=not no_pcap)
+    except ScopeError as exc:
+        typer.secho(f"HATA: {exc}", fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=2)
+
+    for r in results:
+        files = sorted(p.name for p in (run_dir / r["finding"]["id"]).iterdir())
+        state = "hâlâ doğrulanıyor" if r["still_verified"] else "ARTIK DOĞRULANMIYOR"
+        typer.echo(f"  {r['finding']['id']}  {state:<20} {', '.join(files)}")
+    for note in collector.notes:
+        typer.secho(f"  NOT: {note}", fg=typer.colors.YELLOW)
+
+    summary = package(cfg, run_dir, build_manifest(cfg, run_dir, results, collector.notes))
+    typer.secho(f"Paket            : {summary['zip']}", fg=typer.colors.GREEN)
+    typer.echo(f"Paket SHA-256    : {summary['zip_sha256']}")
+    typer.echo(f"Zincir ucu (hash): {summary['custody_head']}")
+    typer.echo(f"Dosya sayısı     : {summary['file_count']}")
 
 
 @evidence_app.command("verify")
 def evidence_verify(
-    package: Annotated[Path, typer.Argument(help="Doğrulanacak kanıt paketi (.zip).")],
+    package_path: Annotated[Path, typer.Argument(metavar="PAKET", help="Doğrulanacak kanıt paketi (.zip).")],
 ) -> None:
     """Kanıt paketinin ve gözetim zincirinin bütünlüğünü kontrol eder."""
-    _not_ready("evidence verify")
+    if not package_path.is_file():
+        typer.secho(f"HATA: Paket bulunamadı: {package_path}", fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=2)
+    try:
+        checks, zip_sha256 = verify_package(package_path)
+    except (zipfile.BadZipFile, json.JSONDecodeError, KeyError, IndexError) as exc:
+        typer.secho(f"HATA: Paket okunamadı ya da biçimi bozuk: {exc}", fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=1)
+
+    typer.echo(f"Paket SHA-256: {zip_sha256}")
+    for check in checks:
+        mark, color = ("[ OK ]", typer.colors.GREEN) if check.ok else ("[HATA]", typer.colors.RED)
+        typer.secho(f"{mark} {check.message}", fg=color)
+
+    passed = all(c.ok for c in checks)
+    entry = record_verification(package_path, checks, read_operator(package_path), zip_sha256)
+    if entry:
+        typer.echo(f"Doğrulama gözetim zincirine eklendi (satır {entry['seq']}).")
+    if passed:
+        typer.secho("SONUÇ: Paket ve gözetim zinciri bütün.", fg=typer.colors.GREEN)
+    else:
+        typer.secho("SONUÇ: Paket bütünlüğü BOZUK.", fg=typer.colors.RED)
+        raise typer.Exit(code=1)
 
 
 @app.command()
