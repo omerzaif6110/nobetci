@@ -70,7 +70,7 @@ def test_scan_bad_zap_json(tmp_path):
 
 
 def test_unimplemented_command_exits_nonzero():
-    result = runner.invoke(app, ["harden", "--config", EXAMPLE_CONFIG])
+    result = runner.invoke(app, ["retest", "--config", EXAMPLE_CONFIG])
     assert result.exit_code == 1
     assert "henüz hazır değil" in result.output
 
@@ -152,3 +152,29 @@ def test_rules_no_test_writes_xml(tmp_path):
     assert result.exit_code == 0, result.output
     assert "1 kural tanımı üretildi" in result.output
     assert 'id="100500"' in (out / "rules" / "nobetci_rules.xml").read_text(encoding="utf-8")
+
+
+def test_harden_without_findings(tmp_path):
+    config = tmp_path / "config.yaml"
+    config.write_text(f'operator: "x"\ntarget: "http://127.0.0.1:8080"\noutput_dir: "{tmp_path / "out"}"\n'
+                      "scope:\n  allowed_hosts: [127.0.0.1]\n", encoding="utf-8")
+    assert runner.invoke(app, ["harden", "-c", str(config)]).exit_code == 2
+
+
+def test_harden_no_check_writes_files(tmp_path):
+    out = tmp_path / "out"
+    out.mkdir()
+    (out / "findings.json").write_text(json.dumps([{
+        "id": "F-1", "type": "sqli", "cwe": 89, "severity": "high",
+        "url": "http://127.0.0.1:8080/rest/products/search?q=a%27", "method": "GET", "param": "q",
+        "evidence": "", "verified": True}]), encoding="utf-8")
+    config = tmp_path / "config.yaml"
+    config.write_text(f'operator: "x"\ntarget: "http://127.0.0.1:8080"\noutput_dir: "{out}"\n'
+                      "scope:\n  allowed_hosts: [127.0.0.1]\n", encoding="utf-8")
+    result = runner.invoke(app, ["harden", "-c", str(config), "--no-check"])
+    assert result.exit_code == 0, result.output
+    assert "UYGULANMADI" in result.output
+    hardening = out / "hardening"
+    assert "map " in (hardening / "conf.d" / "nobetci_http.conf").read_text(encoding="utf-8")
+    assert "return 403" in (hardening / "conf.d" / "nobetci" / "nobetci_server.conf").read_text(encoding="utf-8")
+    assert "Deneme yapılmadı." in (hardening / "ONERILER.md").read_text(encoding="utf-8")

@@ -73,6 +73,10 @@ wazuh:
 
 nginx:
   access_log: "../Web-Security-Assessment/lab/logs/nginx/access.log"
+  # Sertleştirme önerileri bu dosyanın KOPYASIYLA birlikte "nginx -t" ile denenir (dosya değiştirilmez).
+  config_path: "../Web-Security-Assessment/lab/nginx/default.conf"
+  # Deneme için kullanılacak yerel imaj; indirilmez (yoksa deneme atlanır).
+  image: "nginx:1.30.7-alpine"
 
 capture:
   # Kali -> 127.0.0.1:8080 trafiği loopback üzerinden geçer.

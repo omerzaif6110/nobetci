@@ -149,6 +149,9 @@ class Config:
     wazuh_alerts_path: str = "/var/ossec/logs/alerts/alerts.json"
     # Üretilen kuralların kimlik aralığının başlangıcı (yerel kurallar için 100000-120000 ayrılmıştır)
     wazuh_rule_id_base: int = 100500
+    # Önerilerin sözdizimi denemesi için: mevcut nginx yapılandırması ve yerel nginx imajı
+    nginx_config_path: Path | None = None
+    nginx_image: str = "nginx:1.30.7-alpine"
 
     def check_url(self, url: str) -> None:
         check_url(url, self.allowed_hosts)
@@ -267,6 +270,9 @@ def load_config(path: str | Path) -> Config:
         wazuh_alerts_path=str(_section(data, "wazuh").get("alerts_path")
                               or "/var/ossec/logs/alerts/alerts.json"),
         wazuh_rule_id_base=_rule_id_base(_section(data, "wazuh")),
+        nginx_config_path=Path(_section(data, "nginx")["config_path"])
+        if _section(data, "nginx").get("config_path") else None,
+        nginx_image=str(_section(data, "nginx").get("image") or "nginx:1.30.7-alpine"),
     )
 
     # Hedef, ZAP API adresi ve başlangıç adresleri de kapsam içinde olmalı.

@@ -18,6 +18,8 @@ import typer
 from nobetci import __version__
 from nobetci.config import Config, ConfigError, ScopeError, load_config
 from nobetci.detection.wazuh import build_rules, render_xml, run_logtest
+from nobetci.remediation.nginx import (build_remedies, check_syntax, observed_headers_from, render_advice,
+                                       render_conf)
 from nobetci.evidence.collector import collect
 from nobetci.evidence.package import build_manifest, package, read_operator, record_verification, verify_package
 from nobetci.models import SEVERITY_LABELS, TYPE_LABELS, Finding, load_findings, save_findings, utc_now
@@ -215,10 +217,56 @@ def rules(
 
 
 @app.command()
-def harden(config: ConfigOption = DEFAULT_CONFIG) -> None:
-    """nginx sertleştirme parçaları ve uygulama düzeyi öneriler üretir."""
-    _load(config)
-    _not_ready("harden")
+def harden(
+    config: ConfigOption = DEFAULT_CONFIG,
+    no_check: Annotated[bool, typer.Option("--no-check", help="nginx -t sözdizimi denemesi yapma.")] = False,
+) -> None:
+    """nginx sertleştirme parçaları ve uygulama düzeyi öneriler üretir (otomatik uygulamaz)."""
+    cfg = _load(config)
+    findings_path = cfg.output_dir / "findings.json"
+    if not findings_path.is_file():
+        typer.secho(f"HATA: {findings_path} bulunamadı. Önce 'scan' ve 'verify' çalıştırın.",
+                    fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=2)
+    verification_path = cfg.output_dir / "verification.json"
+    verification = json.loads(verification_path.read_text(encoding="utf-8")) if verification_path.is_file() else {}
+
+    remedies = build_remedies(load_findings(findings_path), observed_headers_from(verification))
+    if not remedies:
+        typer.echo("Doğrulanmış ve nginx'te önlem alınabilecek bulgu yok.")
+        return
+
+    out_dir = cfg.output_dir / "hardening"
+    (out_dir / "conf.d" / "nobetci").mkdir(parents=True, exist_ok=True)
+    http_text, server_text = render_conf(remedies, "http"), render_conf(remedies, "server")
+    (out_dir / "conf.d" / "nobetci_http.conf").write_text(http_text, encoding="utf-8")
+    (out_dir / "conf.d" / "nobetci" / "nobetci_server.conf").write_text(server_text, encoding="utf-8")
+
+    typer.echo(f"{len(remedies)} öneri üretildi:")
+    for r in remedies:
+        status = "tam çözüm" if r.fixes_fully else "kısmi/geçici"
+        typer.echo(f"  {status:<13} {r.title:<45} {', '.join(r.finding_ids)}")
+
+    check = None
+    if not no_check:
+        base_path = cfg.nginx_config_path
+        base = base_path.read_text(encoding="utf-8") if base_path and base_path.is_file() else None
+        if base_path and base is None:
+            typer.secho(f"  NOT: {base_path} bulunamadı; öneriler boş bir server bloğuyla denenecek.",
+                        fg=typer.colors.YELLOW)
+        check = check_syntax(http_text, server_text, base, cfg.nginx_image)
+        (out_dir / "nginx_t.txt").write_text(check.output + "\n", encoding="utf-8")
+        mark, color = ("[ OK ]", typer.colors.GREEN) if check.ok else ("[HATA]", typer.colors.RED)
+        last = check.output.splitlines()[-1] if check.output else ""
+        typer.secho(f"{mark} nginx -t: {last}", fg=color)
+        for warning in check.warnings:
+            typer.secho(f"  UYARI: {warning}", fg=typer.colors.YELLOW)
+
+    (out_dir / "ONERILER.md").write_text(render_advice(remedies, cfg.target, utc_now(), check), encoding="utf-8")
+    typer.echo(f"Dosyalar: {out_dir}/ (conf.d/, ONERILER.md)")
+    typer.secho("Öneriler otomatik UYGULANMADI; kurulum adımları ONERILER.md içinde.", fg=typer.colors.YELLOW)
+    if check is not None and not check.ok:
+        raise typer.Exit(code=1)
 
 
 @app.command()

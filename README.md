@@ -4,7 +4,7 @@ Web uygulaması güvenlik değerlendirmesini uçtan uca otomatikleştiren komut 
 
 **Tara → Doğrula → Tespit kuralı üret → Sertleştirme önerisi üret → Yeniden test et → Adli kanıt paketi oluştur → Rapor**
 
-> Durum: geliştirme aşamasında (MVP). Çalışan kısımlar: kapsam kontrolü, ZAP taraması, bulgu normalizasyonu, doğrulama, adli kanıt paketi ve Wazuh kural üretimi.
+> Durum: geliştirme aşamasında (MVP). Çalışan kısımlar: kapsam kontrolü, ZAP taraması, bulgu normalizasyonu, doğrulama, adli kanıt paketi, Wazuh kural üretimi ve nginx sertleştirme önerileri.
 
 ## Kurulum
 
@@ -115,6 +115,30 @@ hazır Wazuh kurallarının (31100/31108) altına bağlanır ve istek satırınd
 - Kural kimlikleri `wazuh.rule_id_base` değerinden başlar (varsayılan 100500).
 - Tespit sınırı: access log istek gövdesini ve `Authorization` başlığını görmez; gövdedeki saldırılar
   (ör. giriş formunda SQLi) bu yöntemle yakalanamaz.
+
+## nginx sertleştirme önerileri
+
+```bash
+nobetci harden -c config.yaml             # öneri üret + nginx -t ile dene
+nobetci harden -c config.yaml --no-check  # yalnızca dosyaları üret
+```
+
+Çıktı `out/hardening/` altına yazılır; **hiçbir ayar otomatik uygulanmaz**.
+
+| Dosya | İçerik |
+|---|---|
+| `conf.d/nobetci_http.conf` | http düzeyi: `map`, `limit_req_zone`, `server_tokens` |
+| `conf.d/nobetci/nobetci_server.conf` | server düzeyi: `add_header`, `if (...) { return 403; }`, `limit_req` |
+| `ONERILER.md` | Her öneri için nginx satırları, bedeli ve uygulama düzeyindeki kalıcı çözüm |
+| `nginx_t.txt` | Sözdizimi denemesinin çıktısı |
+
+- Her öneri, nginx'in sorunu **tamamen** mi yoksa **geçici olarak** mı kapattığını ve neyi kırabileceğini söyler
+  (ör. SQLi engeli tırnaklı masum aramaları da engeller; kalıcı çözüm parametreli sorgudur).
+- Önerilen CSP, doğrulamada gözlenen gerçek CSP'den türetilir; mevcut izinler korunur, yalnızca eksik yönerge eklenir.
+- Yola özel önlemler yeni `location` bloğu yerine `map` ile yazılır; mevcut `proxy_pass` ve `add_header` ayarları bozulmaz.
+- `nginx.config_path` verilirse öneriler mevcut yapılandırmanın **kopyasıyla** birlikte geçici bir nginx
+  konteynerinde `nginx -t` ile denenir: ağsız (`--network none`), imaj indirilmeden (`--pull never`), iş bitince silinir.
+  Aynı başlık hem mevcut yapılandırmada hem öneride varsa uyarı verilir.
 
 ## Etik kullanım: kapsam kilidi
 
