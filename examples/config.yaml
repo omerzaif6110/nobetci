@@ -77,6 +77,10 @@ nginx:
   config_path: "../Web-Security-Assessment/lab/nginx/default.conf"
   # Deneme için kullanılacak yerel imaj; indirilmez (yoksa deneme atlanır).
   image: "nginx:1.30.7-alpine"
+  # retest --stage: öneriler, çalışan proxy'nin ağlarına bağlanan GEÇİCİ bir kopyada denenir
+  # (127.0.0.1:<stage_port>). Çalışan proxy'ye ve yapılandırma dosyasına dokunulmaz.
+  container: "nginx-proxy"
+  stage_port: 8081
 
 capture:
   # Kali -> 127.0.0.1:8080 trafiği loopback üzerinden geçer.

@@ -4,7 +4,7 @@ Web uygulaması güvenlik değerlendirmesini uçtan uca otomatikleştiren komut 
 
 **Tara → Doğrula → Tespit kuralı üret → Sertleştirme önerisi üret → Yeniden test et → Adli kanıt paketi oluştur → Rapor**
 
-> Durum: geliştirme aşamasında (MVP). Çalışan kısımlar: kapsam kontrolü, ZAP taraması, bulgu normalizasyonu, doğrulama, adli kanıt paketi, Wazuh kural üretimi ve nginx sertleştirme önerileri.
+> Durum: geliştirme aşamasında (MVP). Çalışan kısımlar: kapsam kontrolü, ZAP taraması, bulgu normalizasyonu, doğrulama, adli kanıt paketi, Wazuh kural üretimi, nginx sertleştirme önerileri ve yeniden test.
 
 ## Kurulum
 
@@ -139,6 +139,29 @@ nobetci harden -c config.yaml --no-check  # yalnızca dosyaları üret
 - `nginx.config_path` verilirse öneriler mevcut yapılandırmanın **kopyasıyla** birlikte geçici bir nginx
   konteynerinde `nginx -t` ile denenir: ağsız (`--network none`), imaj indirilmeden (`--pull never`), iş bitince silinir.
   Aynı başlık hem mevcut yapılandırmada hem öneride varsa uyarı verilir.
+
+## Yeniden test (önce/sonra)
+
+```bash
+nobetci retest -c config.yaml           # canlı hedefe karşı yeniden test
+nobetci retest -c config.yaml --stage   # önerileri GEÇİCİ bir nginx kopyasında uygulayıp orada test et
+```
+
+Bulgular aynı doğrulayıcılarla yeniden sınanır ve kimlik üzerinden önceki durumla karşılaştırılır:
+
+| Sonuç | Anlamı |
+|---|---|
+| KAPANDI | Açık artık doğrulanmıyor |
+| ENGELLENDİ | Saldırı isteği 403/429 ile reddediliyor ama kök neden uygulamada duruyor (geçici önlem) |
+| HÂLÂ AÇIK | Açık hâlâ doğrulanıyor |
+| YENİDEN AÇILDI | Önce kapalı olan açık yeniden doğrulanıyor (gerileme) |
+| BELİRSİZ | İstek gönderilemedi; "kapandı" sayılmaz |
+
+- Hedef çökmüşse (ör. 502) yeniden test hiç başlamaz; aksi hâlde her bulgu yanlışlıkla kapanmış görünürdü.
+- `--stage`: `nobetci harden` çıktısı, mevcut nginx yapılandırmasının **kopyasına** (`out/stage/`) uygulanır;
+  kopya `127.0.0.1:<stage_port>` üzerinde geçici bir konteynerde çalışır ve iş bitince silinir.
+  Çalışan proxy'ye ve yapılandırma dosyasına dokunulmaz; düzeltme canlıya uygulanmadan önce doğrulanır.
+- Sonuç `out/retest.json` dosyasına (rapor bunu okur) ve `out/retest/RT-<zaman>.json` geçmişine yazılır.
 
 ## Etik kullanım: kapsam kilidi
 

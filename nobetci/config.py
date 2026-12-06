@@ -152,6 +152,9 @@ class Config:
     # Önerilerin sözdizimi denemesi için: mevcut nginx yapılandırması ve yerel nginx imajı
     nginx_config_path: Path | None = None
     nginx_image: str = "nginx:1.30.7-alpine"
+    # retest --stage: çalışan proxy konteyneri (ağları okunur) ve geçici kopyanın portu
+    nginx_container: str = "nginx-proxy"
+    stage_port: int = 8081
 
     def check_url(self, url: str) -> None:
         check_url(url, self.allowed_hosts)
@@ -191,6 +194,13 @@ def _read_api_key(zap: dict) -> str:
         if key_path.is_file():
             return key_path.read_text(encoding="utf-8").strip()
     return str(zap.get("api_key") or "")
+
+
+def _stage_port(nginx: dict) -> int:
+    value = nginx.get("stage_port", 8081)
+    if not isinstance(value, int) or isinstance(value, bool) or not 1024 <= value <= 65535:
+        raise ConfigError("'nginx.stage_port' 1024-65535 arasında bir port olmalı.")
+    return value
 
 
 def _rule_id_base(wazuh: dict) -> int:
@@ -273,6 +283,8 @@ def load_config(path: str | Path) -> Config:
         nginx_config_path=Path(_section(data, "nginx")["config_path"])
         if _section(data, "nginx").get("config_path") else None,
         nginx_image=str(_section(data, "nginx").get("image") or "nginx:1.30.7-alpine"),
+        nginx_container=str(_section(data, "nginx").get("container") or "nginx-proxy"),
+        stage_port=_stage_port(_section(data, "nginx")),
     )
 
     # Hedef, ZAP API adresi ve başlangıç adresleri de kapsam içinde olmalı.

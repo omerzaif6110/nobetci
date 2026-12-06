@@ -40,6 +40,7 @@ class Outcome:
     verified: bool
     note: str
     exchanges: list[dict] = field(default_factory=list)
+    error: bool = False   # istek gönderilemedi: sonuç "doğrulanmadı" değil, "bilinmiyor" demektir
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -239,7 +240,7 @@ def run_verifier(finding: Finding, session) -> Outcome:
     try:
         return verifier(finding, session)
     except requests.RequestException as exc:
-        return Outcome(False, f"Doğrulama isteği başarısız: {exc.__class__.__name__}.")
+        return Outcome(False, f"Doğrulama isteği başarısız: {exc.__class__.__name__}.", error=True)
 
 
 # --- Ek kontroller (tarayıcının kaçırdıkları) --------------------------------

@@ -18,6 +18,8 @@ import typer
 from nobetci import __version__
 from nobetci.config import Config, ConfigError, ScopeError, load_config
 from nobetci.detection.wazuh import build_rules, render_xml, run_logtest
+from nobetci.remediation.stage import STAGE_NAME, Stage, StageError
+from nobetci.retest import RetestError, run_retest, to_document
 from nobetci.remediation.nginx import (build_remedies, check_syntax, observed_headers_from, render_advice,
                                        render_conf)
 from nobetci.evidence.collector import collect
@@ -270,10 +272,73 @@ def harden(
 
 
 @app.command()
-def retest(config: ConfigOption = DEFAULT_CONFIG) -> None:
+def retest(
+    config: ConfigOption = DEFAULT_CONFIG,
+    stage: Annotated[bool, typer.Option(
+        "--stage", help="Önerileri canlıya dokunmadan geçici bir nginx kopyasında uygula ve orada test et.")] = False,
+) -> None:
     """Bulguları yeniden test eder ve önce/sonra karşılaştırması yapar."""
-    _load(config)
-    _not_ready("retest")
+    cfg = _load(config)
+    findings_path = cfg.output_dir / "findings.json"
+    if not findings_path.is_file():
+        typer.secho(f"HATA: {findings_path} bulunamadı. Önce 'scan' ve 'verify' çalıştırın.",
+                    fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=2)
+    findings = load_findings(findings_path)
+
+    try:
+        if stage:
+            hardening = cfg.output_dir / "hardening" / "conf.d"
+            http_file, server_file = hardening / "nobetci_http.conf", hardening / "nobetci" / "nobetci_server.conf"
+            if not (http_file.is_file() and server_file.is_file()):
+                typer.secho("HATA: Öneri dosyaları yok. Önce 'nobetci harden' çalıştırın.",
+                            fg=typer.colors.RED, err=True)
+                raise typer.Exit(code=2)
+            if not (cfg.nginx_config_path and cfg.nginx_config_path.is_file()):
+                typer.secho("HATA: 'nginx.config_path' ayarlı değil ya da dosya yok.", fg=typer.colors.RED, err=True)
+                raise typer.Exit(code=2)
+            session = cfg.session()
+            stage_ctx = Stage(cfg.output_dir / "stage", cfg.nginx_config_path.read_text(encoding="utf-8"),
+                              http_file.read_text(encoding="utf-8"), server_file.read_text(encoding="utf-8"),
+                              cfg.nginx_container, cfg.nginx_image, cfg.stage_port, session=session)
+            cfg.check_url(stage_ctx.url)
+            typer.echo(f"Geçici kopya başlatılıyor: {stage_ctx.url} (konteyner: {STAGE_NAME})")
+            with stage_ctx:
+                typer.echo("Öneriler kopyaya uygulandı; yeniden test kopyaya karşı yapılıyor.")
+                rows, outcomes = run_retest(cfg, findings, session=session, base_url=stage_ctx.url)
+            typer.echo(f"Geçici kopya silindi ({STAGE_NAME}).")
+            base_url = stage_ctx.url
+        else:
+            rows, outcomes = run_retest(cfg, findings)
+            base_url = None
+    except StageError as exc:
+        typer.secho(f"HATA: Geçici kopya başlatılamadı: {exc}", fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=3)
+    except RetestError as exc:
+        typer.secho(f"HATA: {exc}", fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=3)
+    except ScopeError as exc:
+        typer.secho(f"HATA: {exc}", fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=2)
+
+    colors = {"KAPANDI": typer.colors.GREEN, "ENGELLENDİ": typer.colors.YELLOW, "HÂLÂ AÇIK": typer.colors.RED,
+              "YENİDEN AÇILDI": typer.colors.RED, "BELİRSİZ": typer.colors.YELLOW}
+    typer.echo(f"{'KİMLİK':<14} {'ÖNCE':<9} {'SONRA':<9} {'SONUÇ':<15} {'TÜR':<29} AÇIKLAMA (SONRA)")
+    for row in rows:
+        note = row.note_after if len(row.note_after) <= 60 else row.note_after[:57] + "..."
+        typer.secho(f"{row.id:<14} {row.before:<9} {row.after:<9} {row.change:<15} "
+                    f"{TYPE_LABELS[row.type]:<29} {note}", fg=colors.get(row.change))
+
+    document = to_document(cfg, rows, outcomes, base_url)
+    history = cfg.output_dir / "retest" / f"RT-{document['created_at'].replace('-', '').replace(':', '')}.json"
+    history.parent.mkdir(parents=True, exist_ok=True)
+    text = json.dumps(document, ensure_ascii=False, indent=2) + "\n"
+    history.write_text(text, encoding="utf-8")
+    (cfg.output_dir / "retest.json").write_text(text, encoding="utf-8")   # rapor en sonuncuyu okur
+
+    summary = "  ".join(f"{name}: {count}" for name, count in document["summary"].items())
+    typer.echo(f"Özet: {summary}")
+    typer.echo(f"Kayıt: {history}")
 
 
 @evidence_app.command("collect")
