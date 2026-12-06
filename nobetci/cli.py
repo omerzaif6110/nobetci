@@ -18,6 +18,7 @@ import typer
 from nobetci import __version__
 from nobetci.config import Config, ConfigError, ScopeError, load_config
 from nobetci.detection.wazuh import build_rules, render_xml, run_logtest
+from nobetci.report.builder import collect_report_data, render_report
 from nobetci.remediation.stage import STAGE_NAME, Stage, StageError
 from nobetci.retest import RetestError, run_retest, to_document
 from nobetci.remediation.nginx import (build_remedies, check_syntax, observed_headers_from, render_advice,
@@ -413,10 +414,27 @@ def evidence_verify(
 
 
 @app.command()
-def report(config: ConfigOption = DEFAULT_CONFIG) -> None:
-    """Türkçe HTML rapor üretir."""
-    _load(config)
-    _not_ready("report")
+def report(
+    config: ConfigOption = DEFAULT_CONFIG,
+    output: Annotated[Optional[Path], typer.Option("--output", "-o", help="Rapor dosyası (varsayılan: <output_dir>/rapor.html).")] = None,
+) -> None:
+    """Türkçe HTML rapor üretir (hedefe istek atmaz, yalnızca out/ altındaki sonuçları okur)."""
+    cfg = _load(config)
+    data = collect_report_data(cfg)
+    path = output or cfg.output_dir / "rapor.html"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(render_report(data), encoding="utf-8")
+
+    s = data["summary"]
+    typer.echo(f"Bulgular: {s['total']} (doğrulanan {s['verified']}, elenen {s['eliminated']}, manuel {s['manual']})")
+    sections = {"rules": "Tespit kuralları", "hardening": "Sertleştirme", "retest": "Önce/sonra", "evidence": "Kanıt paketi"}
+    for key, label in sections.items():
+        state = "var" if data[key]["available"] else "YOK (adım çalıştırılmadı)"
+        typer.echo(f"  {label:<18}: {state}")
+    if data["evidence"]["available"]:
+        typer.echo(f"  Paket SHA-256     : {data['evidence']['zip_sha256']}")
+    typer.secho(f"Rapor: {path}", fg=typer.colors.GREEN)
+    typer.echo(f"Açmak için: xdg-open {path}")
 
 
 @app.command()

@@ -70,7 +70,7 @@ def test_scan_bad_zap_json(tmp_path):
 
 
 def test_unimplemented_command_exits_nonzero():
-    result = runner.invoke(app, ["report", "--config", EXAMPLE_CONFIG])
+    result = runner.invoke(app, ["run", "--config", EXAMPLE_CONFIG])
     assert result.exit_code == 1
     assert "henüz hazır değil" in result.output
 
@@ -201,3 +201,23 @@ def test_retest_target_down_does_not_report_fixes(tmp_path):
     assert result.exit_code == 3
     assert "ulaşılamadı" in result.output and "KAPANDI" not in result.output
     assert not (out / "retest.json").exists()
+
+
+def test_report_with_empty_output_dir(tmp_path):
+    config = tmp_path / "config.yaml"
+    config.write_text(f'operator: "Ömer"\ntarget: "http://127.0.0.1:8080"\noutput_dir: "{tmp_path / "out"}"\n'
+                      "scope:\n  allowed_hosts: [127.0.0.1]\n", encoding="utf-8")
+    result = runner.invoke(app, ["report", "-c", str(config)])
+    assert result.exit_code == 0, result.output
+    assert "YOK (adım çalıştırılmadı)" in result.output
+    html = (tmp_path / "out" / "rapor.html").read_text(encoding="utf-8")
+    assert "Ömer" in html and "çalıştırılmadı" in html
+
+
+def test_report_custom_output(tmp_path):
+    config = tmp_path / "config.yaml"
+    config.write_text(f'operator: "x"\ntarget: "http://127.0.0.1:8080"\noutput_dir: "{tmp_path / "out"}"\n'
+                      "scope:\n  allowed_hosts: [127.0.0.1]\n", encoding="utf-8")
+    target = tmp_path / "baska" / "r.html"
+    assert runner.invoke(app, ["report", "-c", str(config), "-o", str(target)]).exit_code == 0
+    assert target.read_text(encoding="utf-8").startswith("<!doctype html>")

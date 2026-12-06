@@ -4,7 +4,7 @@ Web uygulaması güvenlik değerlendirmesini uçtan uca otomatikleştiren komut 
 
 **Tara → Doğrula → Tespit kuralı üret → Sertleştirme önerisi üret → Yeniden test et → Adli kanıt paketi oluştur → Rapor**
 
-> Durum: geliştirme aşamasında (MVP). Çalışan kısımlar: kapsam kontrolü, ZAP taraması, bulgu normalizasyonu, doğrulama, adli kanıt paketi, Wazuh kural üretimi, nginx sertleştirme önerileri ve yeniden test.
+> Durum: geliştirme aşamasında (MVP). Çalışan kısımlar: kapsam kontrolü, ZAP taraması, bulgu normalizasyonu, doğrulama, adli kanıt paketi, Wazuh kural üretimi, nginx sertleştirme önerileri, yeniden test ve Türkçe HTML rapor.
 
 ## Kurulum
 
@@ -162,6 +162,24 @@ Bulgular aynı doğrulayıcılarla yeniden sınanır ve kimlik üzerinden öncek
   kopya `127.0.0.1:<stage_port>` üzerinde geçici bir konteynerde çalışır ve iş bitince silinir.
   Çalışan proxy'ye ve yapılandırma dosyasına dokunulmaz; düzeltme canlıya uygulanmadan önce doğrulanır.
 - Sonuç `out/retest.json` dosyasına (rapor bunu okur) ve `out/retest/RT-<zaman>.json` geçmişine yazılır.
+
+## Rapor
+
+```bash
+nobetci report -c config.yaml               # out/rapor.html
+nobetci report -c config.yaml -o rapor.html
+```
+
+Önceki adımların `out/` altındaki sonuçlarından tek dosyalık Türkçe bir HTML rapor üretilir; hedefe istek atılmaz.
+
+Bölümler: yönetici özeti, kapsam ve yöntem, bulgular (ve manuel inceleme gerekenler), Wazuh tespit
+kuralları, nginx sertleştirme önerileri, önce/sonra karşılaştırması, adli kanıt paketi (paket hash'i,
+gözetim zinciri ucu, dosya hash'leri) ve tespit sınırları.
+
+- Çalıştırılmamış adımın bölümünde "çalıştırılmadı" yazar; rapor yine üretilir.
+- Rapor dışarıdan hiçbir kaynak (yazı tipi, CSS, JavaScript) yüklemez; internetsiz açılır ve yazdırılabilir.
+- Tüm değerler otomatik kaçışlanır: hedef uygulamadan gelen metinler (ör. yanıt gövdesindeki `<script>`)
+  rapor açıldığında çalışmaz.
 
 ## Etik kullanım: kapsam kilidi
 

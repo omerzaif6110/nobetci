@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Güvenlik Değerlendirme Raporu - {{ meta.target }}</title>
+<style>
+  :root {
+    --ink: #1c2330; --muted: #5b6475; --line: #dde2ea; --bg: #ffffff; --panel: #f5f7fa;
+    --high: #c62828; --medium: #e07a00; --low: #b59a00; --info: #6b7280;
+    --ok: #2e7d32; --warn: #b26a00; --bad: #c62828; --accent: #1f4e8c;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 15px/1.55 "DejaVu Sans", "Segoe UI", Arial, sans-serif; }
+  main { max-width: 1100px; margin: 0 auto; padding: 32px 24px 64px; }
+  h1 { font-size: 26px; margin: 0 0 4px; }
+  h2 { font-size: 19px; margin: 40px 0 12px; padding-bottom: 6px; border-bottom: 2px solid var(--accent); }
+  h3 { font-size: 16px; margin: 20px 0 8px; }
+  p { margin: 8px 0; }
+  .muted { color: var(--muted); }
+  .cover { border-left: 6px solid var(--accent); padding: 8px 0 8px 16px; margin-bottom: 8px; }
+  .meta { display: grid; grid-template-columns: max-content 1fr; gap: 2px 16px; margin-top: 12px; }
+  .meta dt { color: var(--muted); }
+  .meta dd { margin: 0; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 12px 0; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+  .card .num { font-size: 26px; font-weight: bold; }
+  .card .lbl { color: var(--muted); font-size: 13px; }
+  .flow { font-size: 14px; color: var(--muted); }
+  .bars { margin: 8px 0; }
+  .bar-row { display: grid; grid-template-columns: 70px 1fr 30px; align-items: center; gap: 8px; margin: 4px 0; }
+  .bar { height: 12px; border-radius: 6px; background: var(--panel); border: 1px solid var(--line); overflow: hidden; }
+  .bar span { display: block; height: 100%; }
+  table { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 13.5px; }
+  th, td { text-align: left; vertical-align: top; padding: 7px 8px; border-bottom: 1px solid var(--line); }
+  th { background: var(--panel); font-weight: bold; }
+  td.url, td.hash, code { word-break: break-all; }
+  td:first-child code { white-space: nowrap; word-break: normal; }
+  code, pre { font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 12.5px; }
+  pre { background: #0f1720; color: #e6edf3; padding: 12px; border-radius: 6px; overflow-x: auto;
+        white-space: pre-wrap; word-break: break-all; }
+  .badge { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 12px; font-weight: bold;
+           color: #fff; white-space: nowrap; }
+  .sev-high { background: var(--high); } .sev-medium { background: var(--medium); }
+  .sev-low { background: var(--low); } .sev-info { background: var(--info); }
+  .b-bad { background: var(--bad); } .b-good { background: var(--ok); }
+  .b-warn { background: var(--warn); } .b-neutral { background: var(--info); }
+  .remedy { border: 1px solid var(--line); border-radius: 8px; padding: 12px 16px; margin: 12px 0; }
+  .remedy h3 { margin-top: 0; }
+  .note { background: var(--panel); border-left: 4px solid var(--accent); padding: 8px 12px; margin: 10px 0; }
+  .warn { border-left-color: var(--warn); }
+  .absent { color: var(--muted); font-style: italic; }
+  ul { margin: 6px 0; padding-left: 22px; }
+  @media print {
+    main { max-width: none; padding: 0; }
+    h2 { break-after: avoid; } .remedy, tr { break-inside: avoid; }
+    pre { background: #f5f5f5; color: #000; border: 1px solid #ccc; }
+    .badge { border: 1px solid #000; color: #000; background: none !important; }
+  }
+</style>
+</head>
+<body>
+<main>
+
+<header class="cover">
+  <h1>Web Uygulaması Güvenlik Değerlendirme Raporu</h1>
+  <div class="muted">Tespit · doğrulama · kapatma · adli belgeleme</div>
+  <dl class="meta">
+    <dt>Hedef</dt><dd><code>{{ meta.target }}</code></dd>
+    <dt>Operatör</dt><dd>{{ meta.operator }}</dd>
+    <dt>Rapor tarihi (UTC)</dt><dd>{{ meta.generated_at }}</dd>
+    <dt>Araç</dt><dd>{{ meta.tool }} {{ meta.version }}</dd>
+  </dl>
+</header>
+
+{# ------------------------------------------------------------------ #}
+<section id="ozet">
+<h2>1. Yönetici özeti</h2>
+{% set s = summary %}
+<div class="cards">
+  <div class="card"><div class="num">{{ s.raw_alerts if s.raw_alerts is not none else "-" }}</div><div class="lbl">Ham tarayıcı uyarısı</div></div>
+  <div class="card"><div class="num">{{ s.total }}</div><div class="lbl">Tekilleştirilmiş bulgu</div></div>
+  <div class="card"><div class="num" style="color:var(--bad)">{{ s.verified }}</div><div class="lbl">Doğrulanmış açık</div></div>
+  <div class="card"><div class="num" style="color:var(--ok)">{{ s.eliminated }}</div><div class="lbl">Elenen (yanlış pozitif / kapalı)</div></div>
+  <div class="card"><div class="num">{{ s.manual }}</div><div class="lbl">Manuel inceleme gerekli</div></div>
+</div>
+<p>
+  {% if s.raw_alerts is not none %}Tarayıcının ürettiği {{ s.raw_alerts }} ham uyarı {{ s.total }} bulguya indirgendi. {% endif %}
+  Bulguların {{ s.verified }} tanesi hedefe yeniden sorularak doğrulandı, {{ s.eliminated }} tanesi doğrulanamadığı için elendi
+  ve {{ s.manual }} tanesi otomatik doğrulayıcısı olmadığından manuel incelemeye bırakıldı.
+  {% if retest.available %}Düzeltme sonrası yeniden testte {{ retest.summary.get("KAPANDI", 0) }} bulgu kapandı,
+  {{ retest.summary.get("ENGELLENDİ", 0) }} bulgu geçici önlemle engellendi, {{ retest.summary.get("HÂLÂ AÇIK", 0) }} bulgu açık kaldı.{% endif %}
+</p>
+<h3>Doğrulanmış açıkların şiddet dağılımı</h3>
+<div class="bars">
+{% set top = (s.by_severity | map(attribute="count") | max) if s.by_severity else 0 %}
+{% for item in s.by_severity %}
+  <div class="bar-row">
+    <span><span class="badge sev-{{ item.severity }}">{{ item.label }}</span></span>
+    <div class="bar"><span class="sev-{{ item.severity }}" style="width: {{ (100 * item.count / top) | round(0) if top else 0 }}%"></span></div>
+    <strong>{{ item.count }}</strong>
+  </div>
+{% endfor %}
+</div>
+</section>
+
+{# ------------------------------------------------------------------ #}
+<section id="kapsam">
+<h2>2. Kapsam ve yöntem</h2>
+<p>Değerlendirme yalnızca yapılandırmadaki izinli hedeflere yapıldı. Araç, izinli listede olmayan bir adrese
+istek atmayı reddeder; listeye internet üzerindeki bir adres yazılamaz.</p>
+<p><strong>İzinli hedefler:</strong>
+{% for host in meta.allowed_hosts %}<code>{{ host }}</code>{% if not loop.last %}, {% endif %}{% endfor %}</p>
+<p class="flow">Tara (OWASP ZAP) → Doğrula (zararsız istekle teyit) → Tespit kuralı üret (Wazuh) →
+Sertleştirme önerisi üret (nginx) → Yeniden test et → Adli kanıt paketi oluştur → Rapor</p>
+<div class="note">Doğrulama yalnızca açığın varlığını gösteren en küçük kanıtı arar; veri çekilmez ya da değiştirilmez.
+Dış adres testlerinde hiçbir zaman çözülemeyen <code>.invalid</code> uzantılı bir adres kullanılır.</div>
+</section>
+
+{# ------------------------------------------------------------------ #}
+<section id="bulgular">
+<h2>3. Bulgular</h2>
+{% if findings %}
+<table>
+  <thead><tr><th>Kimlik</th><th>Şiddet</th><th>Tür</th><th>Uç nokta</th><th>Durum</th><th>Doğrulama sonucu</th></tr></thead>
+  <tbody>
+  {% for f in findings %}
+  <tr>
+    <td><code>{{ f.id }}</code></td>
+    <td><span class="badge sev-{{ f.severity }}">{{ f.severity_label }}</span></td>
+    <td>{{ f.type_label }}{% if f.cwe %}<br><span class="muted">CWE-{{ f.cwe }}</span>{% endif %}
+        {% if f.title %}<br><span class="muted">{{ f.title }}</span>{% endif %}</td>
+    <td class="url"><code>{{ f.method }} {{ f.url }}</code>{% if f.param %}<br><span class="muted">parametre: {{ f.param }}</span>{% endif %}</td>
+    <td><span class="badge b-{{ badge_class[f.status] }}">{{ f.status }}</span></td>
+    <td>{{ f.verify_note or "-" }}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}<p class="absent">Bulgu dosyası yok; tarama adımı çalıştırılmadı.</p>{% endif %}
+
+<h3>Manuel inceleme gerekli</h3>
+{% if manual %}
+<p>Aşağıdaki uyarıların türü belirlenemedi ya da otomatik doğrulayıcısı yok; bir analist tarafından incelenmelidir.</p>
+<ul>{% for f in manual %}<li><code>{{ f.id }}</code> {{ f.title or f.type_label }} <span class="muted">({{ f.url }})</span></li>{% endfor %}</ul>
+{% else %}<p class="absent">Manuel inceleme gerektiren bulgu yok.</p>{% endif %}
+</section>
+
+{# ------------------------------------------------------------------ #}
+<section id="kurallar">
+<h2>4. Tespit kuralları (Wazuh)</h2>
+{% if rules.available %}
+<table>
+  <thead><tr><th>Kural</th><th>Seviye</th><th>Açıklama</th></tr></thead>
+  <tbody>{% for r in rules.rules %}
+    <tr><td><code>{{ r.id }}</code></td><td>{{ r.level }}{% if r.frequency %} <span class="muted">(sıklık: {{ r.frequency }})</span>{% endif %}</td><td>{{ r.description }}</td></tr>
+  {% endfor %}</tbody>
+</table>
+{% if rules.logtest %}
+<p><strong>wazuh-logtest:</strong> {{ rules.logtest_passed }}/{{ rules.logtest | length }} deneme başarılı
+(her kural bir saldırı örneğinde tetiklenmeli, masum örnekte sessiz kalmalı).</p>
+{% else %}<p class="absent">Kurallar wazuh-logtest ile denenmedi.</p>{% endif %}
+{% for n in rules.notes %}<div class="note warn"><strong>Kural üretilmedi:</strong> {{ n }}</div>{% endfor %}
+<p class="muted">Dosya: <code>{{ rules.path }}</code>. Kurallar SIEM'e otomatik yüklenmedi.</p>
+{% else %}<p class="absent">Kural üretim adımı çalıştırılmadı.</p>{% endif %}
+</section>
+
+{# ------------------------------------------------------------------ #}
+<section id="oneriler">
+<h2>5. Sertleştirme önerileri (nginx)</h2>
+{% if hardening.available %}
+<p>Öneriler otomatik uygulanmadı.
+{% if hardening.syntax_checked %}Mevcut yapılandırmanın kopyasıyla geçici bir konteynerde <code>nginx -t</code> ile denendi:
+<strong>{{ "geçti" if hardening.syntax_ok else "başarısız" }}</strong>.{% endif %}</p>
+{% for r in hardening.remedies %}
+<div class="remedy">
+  <h3>{{ r.title }} <span class="badge {{ 'b-good' if r.fixes_fully else 'b-warn' }}">{{ "nginx ile tam çözüm" if r.fixes_fully else "geçici önlem" }}</span></h3>
+  <div class="muted">İlgili bulgular: {{ r.finding_ids | join(", ") }}</div>
+  {% if r.http_conf or r.server_conf %}<pre>{% if r.http_conf %}# http düzeyi
+{{ r.http_conf | join("\n") }}
+{% endif %}{% if r.server_conf %}# server düzeyi
+{{ r.server_conf | join("\n") }}{% endif %}</pre>{% endif %}
+  {% if r.tradeoff %}<p><strong>Bedeli / dikkat:</strong> {{ r.tradeoff }}</p>{% endif %}
+  <p><strong>Uygulama düzeyinde:</strong> {{ r.app_advice }}</p>
+</div>
+{% endfor %}
+{% else %}<p class="absent">Sertleştirme adımı çalıştırılmadı.</p>{% endif %}
+</section>
+
+{# ------------------------------------------------------------------ #}
+<section id="once-sonra">
+<h2>6. Önce / sonra (yeniden test)</h2>
+{% if retest.available %}
+<p>Yeniden test: {{ retest.created_at }} UTC, adres <code>{{ retest.tested_url }}</code>.
+{% if retest.staged %}Öneriler canlı sisteme uygulanmadan önce, mevcut nginx yapılandırmasının <strong>geçici bir kopyasına</strong>
+uygulanarak denendi; çalışan sisteme dokunulmadı.{% endif %}</p>
+<p>{% for name, count in retest.summary.items() %}<span class="badge b-{{ badge_class.get(name, 'neutral') }}">{{ name }}: {{ count }}</span> {% endfor %}</p>
+<table>
+  <thead><tr><th>Kimlik</th><th>Tür</th><th>Önce</th><th>Sonra</th><th>Sonuç</th><th>Açıklama (sonra)</th></tr></thead>
+  <tbody>{% for row in retest.rows %}
+    <tr><td><code>{{ row.id }}</code></td><td>{{ row.title or row.type }}</td><td>{{ row.before }}</td><td>{{ row.after }}</td>
+        <td><span class="badge b-{{ badge_class.get(row.change, 'neutral') }}">{{ row.change }}</span></td><td>{{ row.note_after }}</td></tr>
+  {% endfor %}</tbody>
+</table>
+<div class="note">ENGELLENDİ: saldırı isteği reddediliyor ancak kök neden uygulamada duruyor (geçici önlem).
+Hedef yanıt vermiyorsa yeniden test yapılmaz; isteği gönderilemeyen bulgu "kapandı" sayılmaz.</div>
+{% else %}<p class="absent">Yeniden test adımı çalıştırılmadı.</p>{% endif %}
+</section>
+
+{# ------------------------------------------------------------------ #}
+<section id="kanit">
+<h2>7. Adli kanıt paketi</h2>
+{% if evidence.available %}
+<dl class="meta">
+  <dt>Paket</dt><dd><code>{{ evidence.zip }}</code></dd>
+  <dt>Paket SHA-256</dt><dd class="hash"><code>{{ evidence.zip_sha256 }}</code></dd>
+  <dt>Gözetim zinciri ucu</dt><dd class="hash"><code>{{ evidence.custody_head }}</code></dd>
+  <dt>Toplanma (UTC)</dt><dd>{{ evidence.created_at }}</dd>
+  <dt>Toplayan operatör</dt><dd>{{ evidence.operator or "-" }}</dd>
+  <dt>Dosya sayısı</dt><dd>{{ evidence.file_count }}</dd>
+</dl>
+<div class="note">Zincir ucu, gözetim kaydının son satırının hash'idir. Bu değer raporda sabitlendiği için kayıt sonradan
+baştan yeniden hesaplansa bile fark edilir. Paket şu komutla doğrulanabilir:
+<code>nobetci evidence verify {{ evidence.zip }}</code></div>
+{% for n in evidence.notes %}<div class="note warn">{{ n }}</div>{% endfor %}
+<table>
+  <thead><tr><th>Dosya</th><th>Boyut (bayt)</th><th>SHA-256</th></tr></thead>
+  <tbody>{% for file in evidence.files %}
+    <tr><td class="url"><code>{{ file.path }}</code></td><td>{{ file.size }}</td><td class="hash"><code>{{ file.sha256 }}</code></td></tr>
+  {% endfor %}</tbody>
+</table>
+{% else %}<p class="absent">Kanıt toplama adımı çalıştırılmadı.</p>{% endif %}
+</section>
+
+{# ------------------------------------------------------------------ #}
+<section id="sinirlar">
+<h2>8. Tespit sınırları</h2>
+<ul>
+  <li>nginx access log istek gövdesini ve <code>Authorization</code> başlığını görmez; gövdedeki saldırılar
+      (ör. giriş formunda SQL enjeksiyonu) log tabanlı kurallarla yakalanamaz.</li>
+  <li>Güvenlik başlıkları ve CORS yanıt başlıklarıdır; log'da görünmedikleri için tespit kuralı yerine sertleştirmeyle kapatılır.</li>
+  <li>Klasik spider tek sayfalık uygulamalarda (SPA) API uçlarını bulamaz; bu yüzden başlangıç adresleri yapılandırmada tanımlanır.</li>
+  <li>Otomatik doğrulama yalnızca desteklenen türler için yapılır; diğerleri "manuel inceleme gerekli" olarak listelenir.</li>
+  <li>Aktif tarama, hedefi çökertmemek için seçili kurallar ve düşük hızla sınırlandırılmıştır; kapsamlı bir sızma testinin yerini tutmaz.</li>
+</ul>
+</section>
+
+</main>
+</body>
+</html>
