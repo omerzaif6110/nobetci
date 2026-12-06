@@ -69,10 +69,11 @@ def test_scan_bad_zap_json(tmp_path):
     assert "okunamadı" in result.output
 
 
-def test_unimplemented_command_exits_nonzero():
-    result = runner.invoke(app, ["run", "--config", EXAMPLE_CONFIG])
-    assert result.exit_code == 1
-    assert "henüz hazır değil" in result.output
+def test_every_command_has_help():
+    for command in (["scan"], ["verify"], ["rules"], ["harden"], ["retest"], ["report"], ["run"],
+                    ["evidence", "collect"], ["evidence", "verify"]):
+        result = runner.invoke(app, [*command, "--help"])
+        assert result.exit_code == 0, command
 
 
 def test_scan_when_zap_is_down(tmp_path):
@@ -221,3 +222,44 @@ def test_report_custom_output(tmp_path):
     target = tmp_path / "baska" / "r.html"
     assert runner.invoke(app, ["report", "-c", str(config), "-o", str(target)]).exit_code == 0
     assert target.read_text(encoding="utf-8").startswith("<!doctype html>")
+
+
+def offline_config(tmp_path):
+    """Kapalı bir porta işaret eden yapılandırma: testte hiçbir gerçek hedefe istek gitmez."""
+    config = tmp_path / "config.yaml"
+    config.write_text(
+        f'operator: "Test"\ntarget: "http://127.0.0.1:1"\noutput_dir: "{tmp_path / "out"}"\n'
+        "scope:\n  allowed_hosts: [127.0.0.1]\n"
+        "wazuh:\n  enabled: false\n",
+        encoding="utf-8",
+    )
+    return config
+
+
+def test_run_end_to_end_offline(tmp_path):
+    # Test verisindeki adresler gerçek lab'ı (8080) gösteriyor; testte kapalı porta çevrilir ki
+    # doğrulama adımı çalışan hiçbir sisteme istek atmasın.
+    original = (Path(__file__).parent / "fixtures" / "zap_alerts.json").read_text(encoding="utf-8")
+    fixture = tmp_path / "zap_alerts.json"
+    fixture.write_text(original.replace("127.0.0.1:8080", "127.0.0.1:1"), encoding="utf-8")
+    result = runner.invoke(app, ["run", "-c", str(offline_config(tmp_path)), "--zap-json", str(fixture), "--no-pcap"])
+    assert result.exit_code == 0, result.output
+    for banner in ("[1/7] Tarama", "[2/7] Doğrulama", "[7/7] Rapor"):
+        assert banner in result.output
+    # Hedef kapalı: hiçbir bulgu doğrulanamaz, kanıt adımı hata verir ama akış sürer ve rapor üretilir
+    assert "Yeniden test (geçici kopyada)    ATLANDI" in result.output
+    assert "Adli kanıt paketi                HATA" in result.output
+    assert (tmp_path / "out" / "rapor.html").is_file()
+    findings = json.loads((tmp_path / "out" / "findings.json").read_text(encoding="utf-8"))
+    assert findings and not any(f["verified"] for f in findings)
+    assert all("127.0.0.1:1/" in f["url"] or f["url"].endswith("127.0.0.1:1") for f in findings)
+
+
+def test_run_stops_when_scan_fails_but_still_reports(tmp_path):
+    bad = tmp_path / "bozuk.json"
+    bad.write_text("{", encoding="utf-8")
+    result = runner.invoke(app, ["run", "-c", str(offline_config(tmp_path)), "--zap-json", str(bad)])
+    assert result.exit_code == 1
+    assert "akış durduruldu" in result.output
+    assert "[2/7] Doğrulama" not in result.output
+    assert (tmp_path / "out" / "rapor.html").is_file()

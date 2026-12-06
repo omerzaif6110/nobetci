@@ -1,10 +1,41 @@
 # nobetci
 
-Web uygulaması güvenlik değerlendirmesini uçtan uca otomatikleştiren komut satırı aracı:
+Web uygulaması güvenlik değerlendirmesini uçtan uca otomatikleştiren, Türkçe çıktı veren komut satırı aracı.
+Bir açığı bulmakla yetinmez: doğrular, tespit kuralını ve kapatma önerisini üretir, düzeltmeyi yeniden
+test eder ve her şeyi bütünlüğü doğrulanabilir bir adli kanıt paketiyle belgeler.
 
-**Tara → Doğrula → Tespit kuralı üret → Sertleştirme önerisi üret → Yeniden test et → Adli kanıt paketi oluştur → Rapor**
+```
+ Tara ──► Doğrula ──► Tespit kuralı ──► Sertleştirme ──► Kanıt paketi ──► Yeniden test ──► Rapor
+ (ZAP)    (zararsız    (Wazuh XML +      (nginx önerisi    (pcap, HTTP,      (geçici nginx     (Türkçe
+          istekle      wazuh-logtest)    + nginx -t)       log, SIEM,        kopyasında        HTML)
+          teyit)                                           hash zinciri)     önce/sonra)
+```
 
-> Durum: geliştirme aşamasında (MVP). Çalışan kısımlar: kapsam kontrolü, ZAP taraması, bulgu normalizasyonu, doğrulama, adli kanıt paketi, Wazuh kural üretimi, nginx sertleştirme önerileri, yeniden test ve Türkçe HTML rapor.
+## Neden?
+
+Elle yapılan bir değerlendirmede tarayıcının yüzlerce uyarısı tek tek ayıklanır, her açık elle doğrulanır,
+SIEM kuralı ve sunucu ayarı ayrı ayrı yazılır, kanıtlar dağınık kalır. nobetci bu akışı tek komuta indirir
+ve her adımda **dürüst** olmaya çalışır: yanlış pozitifleri eler, tespit edemediğini söyler, geçici bir
+engeli "düzeltildi" diye göstermez ve canlı sisteme hiçbir ayarı kendiliğinden uygulamaz.
+
+## Örnek sonuç (OWASP Juice Shop lab'ı, tek komut, 75 saniye)
+
+| Aşama | Sonuç |
+|---|---|
+| Tarama | 623 ham ZAP uyarısı → 10 tekilleştirilmiş bulgu |
+| Doğrulama | 6 doğrulandı (SQL enjeksiyonu, yetkisiz veri ifşası, 4 CSP zayıflığı), 1 yanlış pozitif elendi, 3 manuel inceleme |
+| Tespit | 3 Wazuh kuralı, `wazuh-logtest` ile 4/4 deneme başarılı (saldırıda alarm, masum istekte sessiz) |
+| Sertleştirme | 3 nginx önerisi, mevcut yapılandırmanın kopyasıyla `nginx -t` geçti |
+| Kanıt | 34 dosya, 35 satırlık hash zinciri, `evidence verify` 7/7 kontrol |
+| Önce/sonra | Geçici kopyada: 1 KAPANDI, 1 ENGELLENDİ (kök neden uygulamada), 4 HÂLÂ AÇIK |
+
+## Gereksinimler
+
+- Python 3.10+ ve bağımlılıklar: `requests`, `jinja2`, `pyyaml`, `typer` (testler için `pytest`)
+- OWASP ZAP (daemon modu, REST API) - tarama için
+- Docker - Wazuh kural denemesi, `nginx -t` denemesi ve geçici nginx kopyası için
+- tshark - kanıt paketindeki pcap kaydı için (kullanıcı `wireshark` grubunda olmalı)
+- Wazuh (isteğe bağlı) - yoksa ilgili adım atlanır, araç çökmez
 
 ## Kurulum
 
@@ -12,16 +43,56 @@ Web uygulaması güvenlik değerlendirmesini uçtan uca otomatikleştiren komut 
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -e ".[dev]"
+cp examples/config.yaml config.yaml     # operator alanına kendi adınızı yazın
+nobetci check                            # yapılandırmayı ve kapsamı doğrula (hiçbir hedefe istek atmaz)
 ```
 
 ## Hızlı başlangıç
 
 ```bash
-cp examples/config.yaml config.yaml
-nobetci check --config config.yaml
+./scripts/start-zap.sh       # ayrı bir terminalde ZAP'i başlatır (yalnızca 127.0.0.1)
+nobetci run --stage          # tüm akış: tara, doğrula, kural, öneri, kanıt, önce/sonra, rapor
+xdg-open out/rapor.html
 ```
 
-## ZAP ile tarama
+Ayrıntılı gösterim senaryosu: [docs/DEMO.md](docs/DEMO.md)
+
+## Komutlar
+
+| Komut | Ne yapar |
+|---|---|
+| `nobetci check` | Yapılandırmayı ve kapsam listesini doğrular |
+| `nobetci scan` | ZAP ile tarar, uyarıları bulgulara dönüştürür (`--zap-json`, `--no-active`) |
+| `nobetci verify` | Bulguları zararsız isteklerle doğrular, yanlış pozitifleri eler |
+| `nobetci rules` | Wazuh kuralları üretir ve `wazuh-logtest` ile dener (`--no-test`) |
+| `nobetci harden` | nginx önerileri + uygulama düzeyi tavsiyeler üretir, `nginx -t` ile dener (`--no-check`) |
+| `nobetci evidence collect` | Adli kanıt paketini toplar ve paketler (`--no-pcap`) |
+| `nobetci evidence verify PAKET` | Paketin ve gözetim zincirinin bütünlüğünü kontrol eder |
+| `nobetci retest` | Önce/sonra karşılaştırması (`--stage`: geçici nginx kopyasında) |
+| `nobetci report` | Türkçe tek dosyalık HTML rapor (`-o`) |
+| `nobetci run` | Hepsini sırayla çalıştırır (`--stage`, `--zap-json`, `--no-active`, `--no-pcap`) |
+
+Tüm komutlar `-c/--config` ile farklı bir yapılandırma dosyası alabilir (varsayılan: `config.yaml`).
+
+## Etik kullanım: kapsam kilidi
+
+nobetci yalnızca izin verilen lab hedeflerine istek atar. Bu bir ayar değil, aracın temel özelliğidir:
+
+- `scope.allowed_hosts` listesine **yalnızca yerel/lab hedefleri** yazılabilir: loopback ve özel
+  (RFC 1918) IP/CIDR blokları, `localhost`, tek parçalı Docker servis adları (ör. `juice-shop`)
+  ve `.localhost` / `.test` / `.local` uzantılı adlar. İnternet üzerindeki bir alan adı ya da genel
+  bir IP adresi listeye eklenirse araç başlamadan hata verir.
+- Taranacak hedef (`target`) ve ZAP API adresi de bu listede olmak zorundadır.
+- Aracın attığı her HTTP isteği, gönderilmeden önce kapsam kontrolünden geçer. Yönlendirmeler
+  (HTTP 3xx) de dahildir: kapsam içindeki bir sayfa dışarıya yönlendirirse istek gönderilmez ve
+  araç açık bir hata ile durur.
+- Host adları DNS ile çözülmez; birebir eşleşme aranır. Şüpheli durumda araç isteği reddeder.
+
+Bu aracı yalnızca sahibi olduğunuz ya da test etme yetkiniz bulunan sistemlerde kullanın.
+
+## Adımlar ayrıntılı
+
+### ZAP ile tarama
 
 ```bash
 ./scripts/start-zap.sh            # ayrı bir terminalde; ZAP'i 127.0.0.1:8090'da başlatır
@@ -38,7 +109,7 @@ nobetci scan -c config.yaml --zap-json out/zap_alerts.json  # kayıtlı çıktı
 - Ham ZAP çıktısı `out/zap_alerts.json`, normalize edilmiş bulgular `out/findings.json` dosyasına yazılır.
 - ZAP kapalıysa araç çökmez; nasıl başlatılacağını söyleyen bir hata verir (çıkış kodu 3).
 
-## Doğrulama
+### Doğrulama
 
 ```bash
 nobetci verify -c config.yaml
@@ -63,7 +134,7 @@ Tarayıcı bulguları hedefe yeniden sorularak teyit edilir; her bulgu **DOĞRUL
   yalnızca doğrulananlar bulgu olarak eklenir.
 - Her doğrulamanın ham istek/yanıtı `out/verification.json` dosyasına yazılır (kanıt paketinin girdisi).
 
-## Adli kanıt paketi
+### Adli kanıt paketi
 
 ```bash
 nobetci evidence collect -c config.yaml          # topla + paketle
@@ -91,7 +162,7 @@ bağımsız kayıtları toplanır:
 - tshark ya da Wazuh yoksa araç çökmez; eksik kayıt manifest'teki notlara yazılır.
 - Var olan bir kanıt klasörünün üzerine asla yazılmaz.
 
-## Wazuh tespit kuralları
+### Wazuh tespit kuralları
 
 ```bash
 nobetci rules -c config.yaml            # kural üret + wazuh-logtest ile dene
@@ -116,7 +187,7 @@ hazır Wazuh kurallarının (31100/31108) altına bağlanır ve istek satırınd
 - Tespit sınırı: access log istek gövdesini ve `Authorization` başlığını görmez; gövdedeki saldırılar
   (ör. giriş formunda SQLi) bu yöntemle yakalanamaz.
 
-## nginx sertleştirme önerileri
+### nginx sertleştirme önerileri
 
 ```bash
 nobetci harden -c config.yaml             # öneri üret + nginx -t ile dene
@@ -140,7 +211,7 @@ nobetci harden -c config.yaml --no-check  # yalnızca dosyaları üret
   konteynerinde `nginx -t` ile denenir: ağsız (`--network none`), imaj indirilmeden (`--pull never`), iş bitince silinir.
   Aynı başlık hem mevcut yapılandırmada hem öneride varsa uyarı verilir.
 
-## Yeniden test (önce/sonra)
+### Yeniden test (önce/sonra)
 
 ```bash
 nobetci retest -c config.yaml           # canlı hedefe karşı yeniden test
@@ -163,7 +234,7 @@ Bulgular aynı doğrulayıcılarla yeniden sınanır ve kimlik üzerinden öncek
   Çalışan proxy'ye ve yapılandırma dosyasına dokunulmaz; düzeltme canlıya uygulanmadan önce doğrulanır.
 - Sonuç `out/retest.json` dosyasına (rapor bunu okur) ve `out/retest/RT-<zaman>.json` geçmişine yazılır.
 
-## Rapor
+### Rapor
 
 ```bash
 nobetci report -c config.yaml               # out/rapor.html
@@ -181,21 +252,23 @@ gözetim zinciri ucu, dosya hash'leri) ve tespit sınırları.
 - Tüm değerler otomatik kaçışlanır: hedef uygulamadan gelen metinler (ör. yanıt gövdesindeki `<script>`)
   rapor açıldığında çalışmaz.
 
-## Etik kullanım: kapsam kilidi
+## Proje yapısı
 
-nobetci yalnızca izin verilen lab hedeflerine istek atar. Bu bir ayar değil, aracın temel özelliğidir:
-
-- `scope.allowed_hosts` listesine **yalnızca yerel/lab hedefleri** yazılabilir: loopback ve özel
-  (RFC 1918) IP/CIDR blokları, `localhost`, tek parçalı Docker servis adları (ör. `juice-shop`)
-  ve `.localhost` / `.test` / `.local` uzantılı adlar. İnternet üzerindeki bir alan adı ya da genel
-  bir IP adresi listeye eklenirse araç başlamadan hata verir.
-- Taranacak hedef (`target`) ve ZAP API adresi de bu listede olmak zorundadır.
-- Aracın attığı her HTTP isteği, gönderilmeden önce kapsam kontrolünden geçer. Yönlendirmeler
-  (HTTP 3xx) de dahildir: kapsam içindeki bir sayfa dışarıya yönlendirirse istek gönderilmez ve
-  araç açık bir hata ile durur.
-- Host adları DNS ile çözülmez; birebir eşleşme aranır. Şüpheli durumda araç isteği reddeder.
-
-Bu aracı yalnızca sahibi olduğunuz ya da test etme yetkiniz bulunan sistemlerde kullanın.
+```
+nobetci/
+├── cli.py                 # komutlar
+├── config.py              # YAML yapılandırma + kapsam kilidi (ScopedSession)
+├── models.py              # Finding veri modeli
+├── scanner/zap.py         # ZAP REST API istemcisi
+├── scanner/normalize.py   # ZAP uyarısı -> Finding (tür, CWE, şiddet, tekilleştirme)
+├── verify.py              # tür bazlı doğrulayıcılar
+├── detection/wazuh.py     # Wazuh kural üretici + wazuh-logtest
+├── remediation/nginx.py   # nginx önerileri + nginx -t denemesi
+├── remediation/stage.py   # geçici nginx kopyası
+├── retest.py              # önce/sonra karşılaştırması
+├── evidence/              # collector (pcap, HTTP, log), custody (hash zinciri), package (zip + doğrulama)
+└── report/                # rapor verisi + Jinja2 şablonu
+```
 
 ## Testler
 
@@ -203,4 +276,16 @@ Bu aracı yalnızca sahibi olduğunuz ya da test etme yetkiniz bulunan sistemler
 pytest
 ```
 
-Testler canlı lab gerektirmez.
+262 test canlı lab, ZAP, Docker ya da Wazuh olmadan çalışır. Test verileri (`tests/fixtures/`) lab'dan
+kaydedilmiş gerçek ZAP uyarıları, HTTP yanıtları ve `wazuh-logtest` çıktısıdır; kaynakları
+`tests/fixtures/README.md` içinde açıklanmıştır.
+
+## Sınırlar
+
+- nginx access log istek gövdesini ve `Authorization` başlığını görmez; gövdedeki saldırılar
+  (ör. giriş formunda SQL enjeksiyonu) log tabanlı kurallarla yakalanamaz.
+- Otomatik doğrulama altı tür için yapılır (SQLi, güvenlik başlıkları, CORS, hassas dosya/dizin, açık
+  yönlendirme, yetkisiz veri ifşası); diğerleri "manuel inceleme gerekli" olarak listelenir.
+- Aktif tarama hedefi çökertmemek için bilinçli olarak sınırlıdır; kapsamlı bir sızma testinin yerini tutmaz.
+- Gözetim zincirini dosyaya yazma yetkisi olan biri baştan hesaplayabilir; bu yüzden zincirin ucu rapora ve
+  ekrana yazılır ve dışarıda saklanmalıdır.

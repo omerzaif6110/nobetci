@@ -54,10 +54,6 @@ def _load(path: Path) -> Config:
         raise typer.Exit(code=2)
 
 
-def _not_ready(command: str) -> None:
-    typer.secho(f"'{command}' komutu henüz hazır değil.", fg=typer.colors.YELLOW, err=True)
-    raise typer.Exit(code=1)
-
 
 def _version_callback(value: bool) -> None:
     if value:
@@ -438,10 +434,65 @@ def report(
 
 
 @app.command()
-def run(config: ConfigOption = DEFAULT_CONFIG) -> None:
-    """Tüm akışı uçtan uca çalıştırır."""
-    _load(config)
-    _not_ready("run")
+def _run_step(number: int, total: int, title: str, command, **options) -> str:
+    """Bir alt komutu çalıştırır; sonucu TAMAM ya da HATA olarak döndürür (akışı kendisi durdurmaz)."""
+    typer.secho(f"\n[{number}/{total}] {title}", bold=True, fg=typer.colors.BLUE)
+    try:
+        command(**options)
+    except typer.Exit as exc:
+        if exc.exit_code not in (0, None):
+            return f"HATA (kod {exc.exit_code})"
+    return "TAMAM"
+
+
+@app.command()
+def run(
+    config: ConfigOption = DEFAULT_CONFIG,
+    zap_json: Annotated[
+        Optional[Path],
+        typer.Option("--zap-json", help="Canlı tarama yerine ZAP'ten dışa aktarılmış uyarı JSON'unu kullan."),
+    ] = None,
+    no_active: Annotated[bool, typer.Option("--no-active", help="Aktif tarama yapma.")] = False,
+    no_pcap: Annotated[bool, typer.Option("--no-pcap", help="Kanıt toplarken ağ kaydı alma.")] = False,
+    stage: Annotated[bool, typer.Option(
+        "--stage", help="Önerileri geçici bir nginx kopyasında uygulayıp önce/sonra karşılaştırması yap.")] = False,
+) -> None:
+    """Tüm akışı uçtan uca çalıştırır: tara, doğrula, kural, sertleştirme, kanıt, yeniden test, rapor."""
+    cfg = _load(config)
+    typer.echo(f"Hedef: {cfg.target}   Operatör: {cfg.operator}")
+
+    # Tarama ve doğrulama zorunludur: başarısızsa sonraki adımlar anlamsızdır.
+    # Diğer adımlar başarısız olursa uyarı verilir ve akış sürer. Rapor her durumda üretilir.
+    steps = [
+        ("Tarama", True, scan, {"zap_json": zap_json, "no_active": no_active}),
+        ("Doğrulama", True, verify, {}),
+        ("Wazuh tespit kuralları", False, rules, {"no_test": False}),
+        ("nginx sertleştirme önerileri", False, harden, {"no_check": False}),
+        ("Adli kanıt paketi", False, evidence_collect, {"no_pcap": no_pcap}),
+        ("Yeniden test (geçici kopyada)", False, retest, {"stage": True}),
+    ]
+    total = len(steps) + 1
+    results: list[tuple[str, str]] = []
+    for number, (title, required, command, options) in enumerate(steps, start=1):
+        if command is retest and not stage:
+            results.append((title, "ATLANDI (--stage verilmedi)"))
+            continue
+        status = _run_step(number, total, title, command, config=config, **options)
+        results.append((title, status))
+        if required and status != "TAMAM":
+            typer.secho(f"'{title}' başarısız oldu; akış durduruldu.", fg=typer.colors.RED, err=True)
+            break
+
+    results.append(("Rapor", _run_step(total, total, "Rapor", report, config=config, output=None)))
+
+    typer.secho("\nÖzet", bold=True)
+    for title, status in results:
+        color = typer.colors.GREEN if status == "TAMAM" else (
+            typer.colors.YELLOW if status.startswith("ATLANDI") else typer.colors.RED)
+        typer.secho(f"  {title:<32} {status}", fg=color)
+    failed_required = any(title in ("Tarama", "Doğrulama") and status != "TAMAM" for title, status in results)
+    if failed_required:
+        raise typer.Exit(code=1)
 
 
 if __name__ == "__main__":

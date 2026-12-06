@@ -49,7 +49,8 @@ def test_all_sections_present_with_turkish_text():
     for heading in ("1. Yönetici özeti", "2. Kapsam ve yöntem", "3. Bulgular", "4. Tespit kuralları",
                     "5. Sertleştirme önerileri", "6. Önce / sonra", "7. Adli kanıt paketi", "8. Tespit sınırları"):
         assert heading in html
-    assert '<html lang="tr">' in html and 'charset="utf-8"' in html
+    assert '<html lang="tr" translate="no">' in html and 'charset="utf-8"' in html
+    assert '<meta name="google" content="notranslate">' in html     # rapor otomatik çevrilmez
     assert "Ömer Test" in html and "623" in html
 
 
