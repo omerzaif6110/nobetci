@@ -72,9 +72,9 @@ wazuh:
   rule_id_base: 100500
 
 nginx:
-  access_log: "../Web-Security-Assessment/lab/logs/nginx/access.log"
+  access_log: "lab/logs/nginx/access.log"
   # Sertleştirme önerileri bu dosyanın KOPYASIYLA birlikte "nginx -t" ile denenir (dosya değiştirilmez).
-  config_path: "../Web-Security-Assessment/lab/nginx/default.conf"
+  config_path: "lab/nginx/default.conf"
   # Deneme için kullanılacak yerel imaj; indirilmez (yoksa deneme atlanır).
   image: "nginx:1.30.7-alpine"
   # retest --stage: öneriler, çalışan proxy'nin ağlarına bağlanan GEÇİCİ bir kopyada denenir
