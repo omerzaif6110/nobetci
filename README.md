@@ -50,11 +50,13 @@ nobetci check                            # yapılandırmayı ve kapsamı doğrul
 ## Hızlı başlangıç
 
 ```bash
+(cd lab && docker compose up -d)   # hedef lab: Juice Shop + nginx (bkz. lab/README.md)
 ./scripts/start-zap.sh       # ayrı bir terminalde ZAP'i başlatır (yalnızca 127.0.0.1)
 nobetci run --stage          # tüm akış: tara, doğrula, kural, öneri, kanıt, önce/sonra, rapor
 xdg-open out/rapor.html
 ```
 
+Adım adım kullanım kılavuzu: [docs/nobetci-kullanim-kilavuzu.pdf](docs/nobetci-kullanim-kilavuzu.pdf)
 Ayrıntılı gösterim senaryosu: [docs/DEMO.md](docs/DEMO.md)
 
 ## Komutlar
