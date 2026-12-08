@@ -1,0 +1,10 @@
+# Wazuh'un nginx loglarını nobetci içindeki lab'dan okuması için ek ayar.
+# Wazuh'un kendi kurulumuna dokunmaz; başlatırken üstüne eklenir:
+#
+#   ~/Projects/Web-Security-Assessment/lab/wazuh/wazuh.sh -f ~/Projects/nobetci/lab/wazuh-nobetci.yml up -d
+#
+# Aynı hedef yola (/var/log/nginx-lab) bağlanan eski log klasörünün yerini alır.
+services:
+  wazuh.manager:
+    volumes:
+      - ${HOME}/Projects/nobetci/lab/logs/nginx:/var/log/nginx-lab:ro

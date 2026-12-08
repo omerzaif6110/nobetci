@@ -20,4 +20,10 @@ nginx:
 ```
 
 Wazuh bu klasöre dahil değildir ve isteğe bağlıdır; yoksa ilgili adımlar atlanır.
+Wazuh'un bu lab'ın loglarını okuması için başlatırken `wazuh-nobetci.yml` eklenir:
+
+```bash
+~/Projects/Web-Security-Assessment/lab/wazuh/wazuh.sh -f ~/Projects/nobetci/lab/wazuh-nobetci.yml up -d
+```
+
 Kullanım adımları: [docs/nobetci-kullanim-kilavuzu.pdf](../docs/nobetci-kullanim-kilavuzu.pdf)

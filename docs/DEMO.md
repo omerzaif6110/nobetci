@@ -7,7 +7,7 @@ Jüri ya da değerlendirici önünde canlı gösterim için yaklaşık 10 dakika
 
 ```bash
 cd ~/Projects/nobetci/lab && docker compose up -d                       # Juice Shop + nginx
-~/Projects/Web-Security-Assessment/lab/wazuh/wazuh.sh up -d               # Wazuh (isteğe bağlı)
+~/Projects/Web-Security-Assessment/lab/wazuh/wazuh.sh -f ~/Projects/nobetci/lab/wazuh-nobetci.yml up -d   # Wazuh (isteğe bağlı)
 cd ~/Projects/nobetci && source .venv/bin/activate
 ./scripts/start-zap.sh                    # ayrı terminalde bırakın; "ZAP is now listening" görünene kadar bekleyin
 docker restart juice-shop                 # Juice Shop istek başına bellek sızdırır; taramadan önce temiz başlatın
