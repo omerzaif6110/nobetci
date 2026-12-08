@@ -1,0 +1,61 @@
+# ------------------------------------------------------------------
+# nobetci lab'ı: hedef uygulama katmanı
+#
+#   Kali ──127.0.0.1:8080──► nginx-proxy ──lab-internal──► juice-shop
+#
+# - juice-shop yalnızca "lab-internal" ağında: port yayınlanmıyor,
+#   internal: true olduğu için internete çıkışı yok.
+# - nginx-proxy iki ağda: dışarıya tek giriş noktası.
+# - Port yalnızca 127.0.0.1'e bağlı → LAN'dan erişilemez.
+# - Ağ adları ve alt ağlar examples/config.yaml'daki kapsam listesiyle aynıdır.
+#
+# Başlatma:  cd lab && docker compose up -d
+# ------------------------------------------------------------------
+name: wsa-lab
+
+services:
+  juice-shop:
+    image: bkimminich/juice-shop:v20.4.0
+    container_name: juice-shop
+    restart: unless-stopped
+    networks:
+      lab-internal:
+        ipv4_address: 172.30.10.10
+    # Juice Shop istek başına bellek sızdırır. Heap 1 GB'a çıkarıldı; bu çökmeyi
+    # yalnızca geciktirir. Taramadan önce "docker restart juice-shop" önerilir.
+    environment:
+      - NODE_OPTIONS=--max-old-space-size=1024
+    mem_limit: 1536m
+
+  nginx:
+    image: nginx:1.30.7-alpine
+    container_name: nginx-proxy
+    restart: unless-stopped
+    depends_on:
+      - juice-shop
+    ports:
+      - "127.0.0.1:8080:80"
+    volumes:
+      # Klasör bağlanıyor (tek dosya bind-mount'u editör kaydedince eski içerikte kalır).
+      - ./nginx:/etc/nginx/conf.d:ro
+      # Loglar gerçek dosyaya yazılır: nobetci ve Wazuh buradan okur (git'e girmez).
+      - ./logs/nginx:/var/log/nginx
+    networks:
+      lab-internal:
+        ipv4_address: 172.30.10.20
+      lab-edge:
+        ipv4_address: 172.30.20.20
+    mem_limit: 128m
+
+networks:
+  lab-internal:
+    name: wsa-lab-internal
+    internal: true          # dış dünyaya yönlendirme yok
+    ipam:
+      config:
+        - subnet: 172.30.10.0/24
+  lab-edge:
+    name: wsa-lab-edge      # yalnızca port yayınlamak için (internal ağda port yayınlanamaz)
+    ipam:
+      config:
+        - subnet: 172.30.20.0/24
